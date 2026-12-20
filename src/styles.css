@@ -72,6 +72,15 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-accent-cyan: var(--accent-cyan);
+  --color-accent-purple: var(--accent-purple);
+  --color-accent-amber: var(--accent-amber);
+  --color-accent-emerald: var(--accent-emerald);
+  --shadow-glow-sm: 0 0 10px 0 color-mix(in oklab, var(--primary) 70%, transparent);
+  --drop-shadow-glow: 0 0 8px color-mix(in oklab, var(--primary) 65%, transparent);
+  --scale-108: 1.08;
+  --animate-hub-in: hub-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-node-in: node-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 :root {
@@ -112,25 +121,30 @@
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: var(--card);
+  /* Selectable accents; --primary follows the one chosen in the top bar. */
+  --accent-cyan: oklch(0.789 0.154 211.53);
+  --accent-purple: oklch(0.714 0.203 305.504);
+  --accent-amber: oklch(0.828 0.189 84.429);
+  --accent-emerald: oklch(0.765 0.177 163.223);
+  --background: oklch(0.18 0.032 266.6); /* #0b1120 */
+  --foreground: oklch(0.96 0.01 255);
+  --card: oklch(0.225 0.04 265);
+  --card-foreground: oklch(0.96 0.01 255);
+  --popover: oklch(0.215 0.04 265);
   --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
+  --primary: var(--accent-cyan);
+  --primary-foreground: oklch(0.18 0.032 266.6);
   --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
+  --secondary-foreground: oklch(0.96 0.01 255);
   --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
+  --muted-foreground: oklch(0.72 0.035 257);
+  --accent: color-mix(in oklab, var(--primary) 16%, oklch(0.25 0.04 265));
+  --accent-foreground: oklch(0.98 0.005 255);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
+  --ring: var(--primary);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -138,12 +152,22 @@
   --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: oklch(0.208 0.042 265.755);
   --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: oklch(0.18 0.032 266.6);
   --sidebar-accent: oklch(0.279 0.041 260.031);
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --sidebar-ring: var(--primary);
+}
+
+html[data-accent="purple"] {
+  --primary: var(--accent-purple);
+}
+html[data-accent="amber"] {
+  --primary: var(--accent-amber);
+}
+html[data-accent="emerald"] {
+  --primary: var(--accent-emerald);
 }
 
 @layer base {
@@ -154,5 +178,129 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+  }
+}
+
+/* Page backdrop: soft accent glow behind the hub plus a faint dot grid. */
+@utility app-backdrop {
+  background-image:
+    radial-gradient(
+      ellipse 60% 45% at 50% 52%,
+      color-mix(in oklab, var(--primary) 13%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(circle at 1px 1px, oklch(1 0 0 / 5%) 1px, transparent 0);
+  background-size:
+    100% 100%,
+    28px 28px;
+  transition: background-image 0.4s ease;
+}
+
+/* Glassmorphic glowing circle used for hub sub-nodes. */
+@utility glass-node {
+  /* Near-solid base so the connecting lines end at the circle's edge. */
+  background-color: color-mix(in oklab, var(--background) 90%, transparent);
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in oklab, var(--primary) 16%, transparent),
+    color-mix(in oklab, var(--card) 60%, transparent)
+  );
+  border: 1px solid color-mix(in oklab, var(--primary) 45%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 0 28px -6px color-mix(in oklab, var(--primary) 55%, transparent),
+    inset 0 1px 0 0 oklch(1 0 0 / 14%),
+    inset 0 0 24px -8px color-mix(in oklab, var(--primary) 45%, transparent);
+  transition:
+    scale 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+
+  &:hover,
+  &:focus-visible {
+    border-color: color-mix(in oklab, var(--primary) 85%, transparent);
+    box-shadow:
+      0 0 44px -4px color-mix(in oklab, var(--primary) 75%, transparent),
+      inset 0 1px 0 0 oklch(1 0 0 / 18%),
+      inset 0 0 28px -6px color-mix(in oklab, var(--primary) 60%, transparent);
+  }
+}
+
+@utility glass-panel {
+  background: linear-gradient(
+    160deg,
+    color-mix(in oklab, var(--primary) 8%, transparent),
+    color-mix(in oklab, var(--card) 65%, transparent)
+  );
+  border: 1px solid color-mix(in oklab, var(--primary) 28%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 0 60px -20px color-mix(in oklab, var(--primary) 50%, transparent),
+    inset 0 1px 0 0 oklch(1 0 0 / 10%);
+  transition:
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+
+/* The central hub circle. */
+@utility hub-core {
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in oklab, var(--primary) 30%, var(--card)),
+    var(--background) 75%
+  );
+  border: 1.5px solid color-mix(in oklab, var(--primary) 80%, transparent);
+  box-shadow:
+    0 0 0 6px color-mix(in oklab, var(--primary) 8%, transparent),
+    0 0 60px -6px color-mix(in oklab, var(--primary) 70%, transparent),
+    inset 0 0 30px -8px color-mix(in oklab, var(--primary) 60%, transparent);
+  transition:
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+
+@utility hub-line {
+  stroke: color-mix(in oklab, var(--primary) 45%, transparent);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 0.3s ease;
+}
+
+@utility hub-line-flow {
+  stroke: var(--primary);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-dasharray: 3 22;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 3px var(--primary));
+  animation: line-flow 1.6s linear infinite;
+  transition: stroke 0.3s ease;
+}
+
+@keyframes line-flow {
+  to {
+    stroke-dashoffset: -25;
+  }
+}
+
+@keyframes hub-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+@keyframes node-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-line-flow,
+  .animate-hub-in,
+  .animate-node-in {
+    animation: none;
   }
 }

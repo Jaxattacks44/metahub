@@ -1,23 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { HubView } from "@/components/hub-view";
+import { SUB_HUBS } from "@/lib/hubs";
+
+const description =
+  "MetaHub is your trading card game hub: jump into your collection, battles and MetaCard tools from one place.";
+
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "MetaHub — Your trading card game hub" },
+      { name: "description", content: description },
+      { property: "og:title", content: "MetaHub — Your trading card game hub" },
+      { property: "og:description", content: description },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
+  return <HubView title="MetaHub" nodes={SUB_HUBS} />;
 }

@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The navigation tree (sub-hubs and their screens) lives in `src/lib/hubs.ts`; routes and the hub view render from it, so add or rename screens there. Why: one source of truth for the hub-and-spoke map.
+- The accent color is the `data-accent` attribute on `<html>`, which re-points `--primary` in `src/styles.css`; glow and highlight styles derive from `--primary` only. Why: one switch recolors the whole app.
+- Game and accent choices come from `useAppSettings()` (`src/components/app-settings.tsx`). Why: shared top-bar state for every screen.

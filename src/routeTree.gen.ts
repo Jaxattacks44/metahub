@@ -10,33 +10,53 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as HubHubIdIndexRouteImport } from './routes/hub.$hubId.index'
+import { Route as HubHubIdPageIdRouteImport } from './routes/hub.$hubId.$pageId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HubHubIdIndexRoute = HubHubIdIndexRouteImport.update({
+  id: '/hub/$hubId/',
+  path: '/hub/$hubId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HubHubIdPageIdRoute = HubHubIdPageIdRouteImport.update({
+  id: '/hub/$hubId/$pageId',
+  path: '/hub/$hubId/$pageId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
+  '/hub/$hubId/': typeof HubHubIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
+  '/hub/$hubId': typeof HubHubIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
+  '/hub/$hubId/': typeof HubHubIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/hub/$hubId/$pageId' | '/hub/$hubId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/hub/$hubId/$pageId' | '/hub/$hubId'
+  id: '__root__' | '/' | '/hub/$hubId/$pageId' | '/hub/$hubId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  HubHubIdPageIdRoute: typeof HubHubIdPageIdRoute
+  HubHubIdIndexRoute: typeof HubHubIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +68,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hub/$hubId/': {
+      id: '/hub/$hubId/'
+      path: '/hub/$hubId'
+      fullPath: '/hub/$hubId/'
+      preLoaderRoute: typeof HubHubIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hub/$hubId/$pageId': {
+      id: '/hub/$hubId/$pageId'
+      path: '/hub/$hubId/$pageId'
+      fullPath: '/hub/$hubId/$pageId'
+      preLoaderRoute: typeof HubHubIdPageIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  HubHubIdPageIdRoute: HubHubIdPageIdRoute,
+  HubHubIdIndexRoute: HubHubIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
