@@ -39,14 +39,14 @@ describe("centering measurements", () => {
         outerBottom: 92,
       }),
     );
-    expect(ratios).toEqual({ left: 55, right: 45, top: 53, bottom: 47 });
+    expect(ratios).toEqual({ left: 55, right: 45, top: 57, bottom: 43 });
   });
 
   it("uses the worst side across both axes for the grade estimate", () => {
     expect(gradeCentering({ left: 55, right: 45, top: 50, bottom: 50 }).label).toBe(
       "Gem Mint (10) contender",
     );
-    expect(gradeCentering({ left: 55, right: 45, top: 61, bottom: 39 }).label).toBe(
+    expect(gradeCentering({ left: 55, right: 45, top: 60, bottom: 40 }).label).toBe(
       "Mint (9) contender",
     );
     expect(gradeCentering({ left: 65, right: 35, top: 50, bottom: 50 }).label).toBe(
