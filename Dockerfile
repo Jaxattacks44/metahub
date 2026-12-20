@@ -1,7 +1,7 @@
 FROM node:26-alpine AS build
 RUN apk upgrade --no-cache
 WORKDIR /app
-COPY package*.json ./
+COPY package*.json bun.lock ./
 RUN npm install
 COPY . .
 # The build needs dev dependencies; they are removed before the copy below.
@@ -13,6 +13,7 @@ WORKDIR /app
 COPY --from=build /app ./
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV NITRO_HOST=0.0.0.0
 EXPOSE 3000
 # IMPORTANT: your server MUST listen on 0.0.0.0 and process.env.PORT.
 RUN mkdir -p /app /home/appjet && chown -R 10001:10001 /app /home/appjet
