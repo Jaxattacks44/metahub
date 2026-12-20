@@ -118,8 +118,10 @@ export function clampGuidePosition(
   const order = meta.axis === "x" ? GUIDE_ORDER_X : GUIDE_ORDER_Y;
   const index = order.indexOf(key);
   const value = Number.isFinite(requested) ? requested : guides[key];
-  const min = index === 0 ? 0 : guides[order[index - 1]] + MIN_GUIDE_GAP;
-  const max = index === order.length - 1 ? 100 : guides[order[index + 1]] - MIN_GUIDE_GAP;
+  const prevKey = index > 0 ? order[index - 1] : undefined;
+  const nextKey = index >= 0 && index < order.length - 1 ? order[index + 1] : undefined;
+  const min = prevKey ? guides[prevKey] + MIN_GUIDE_GAP : 0;
+  const max = nextKey ? guides[nextKey] - MIN_GUIDE_GAP : 100;
   return { ...guides, [key]: Math.min(max, Math.max(min, value)) };
 }
 
