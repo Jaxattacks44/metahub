@@ -348,7 +348,7 @@ export function CardCenteringTool() {
       title="Center Card"
       subtitle="Upload a card photo, align the outer edge and inner border guides, and read the centering estimate live."
     >
-      <div className="space-y-5">
+      <div className="mt-6 space-y-5">
         <input
           ref={uploadInputRef}
           type="file"
