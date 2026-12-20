@@ -34,3 +34,5 @@ use the editor.
 - The navigation tree (sub-hubs and their screens) lives in `src/lib/hubs.ts`; routes and the hub view render from it, so add or rename screens there. Why: one source of truth for the hub-and-spoke map.
 - The accent color is the `data-accent` attribute on `<html>`, which re-points `--primary` in `src/styles.css`; glow and highlight styles derive from `--primary` only. Why: one switch recolors the whole app.
 - Game and accent choices come from `useAppSettings()` (`src/components/app-settings.tsx`). Why: shared top-bar state for every screen.
+- The card collection is saved in the browser's localStorage through `useCollection()` (`src/hooks/use-collection.ts`); its rules are pure functions in `src/lib/collection.ts`, tested in `src/test/collection.test.ts`. Why: the user chose device storage, and screens must not read storage directly.
+- A hub screen with real content gets its own route file `src/routes/hub.<hubId>.<pageId>.tsx`, which takes over from the "Coming Soon" route for that path. Why: placeholders stay the default until a screen is built.

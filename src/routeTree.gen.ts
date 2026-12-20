@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as HubHubIdIndexRouteImport } from './routes/hub.$hubId.index'
 import { Route as HubHubIdPageIdRouteImport } from './routes/hub.$hubId.$pageId'
+import { Route as HubCollectionAddToCollectionRouteImport } from './routes/hub.collection.add-to-collection'
+import { Route as HubCollectionViewCollectionRouteImport } from './routes/hub.collection.view-collection'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,34 +30,70 @@ const HubHubIdPageIdRoute = HubHubIdPageIdRouteImport.update({
   path: '/hub/$hubId/$pageId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HubCollectionAddToCollectionRoute =
+  HubCollectionAddToCollectionRouteImport.update({
+    id: '/hub/collection/add-to-collection',
+    path: '/hub/collection/add-to-collection',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const HubCollectionViewCollectionRoute =
+  HubCollectionViewCollectionRouteImport.update({
+    id: '/hub/collection/view-collection',
+    path: '/hub/collection/view-collection',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
+  '/hub/collection/add-to-collection': typeof HubCollectionAddToCollectionRoute
+  '/hub/collection/view-collection': typeof HubCollectionViewCollectionRoute
   '/hub/$hubId/': typeof HubHubIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
+  '/hub/collection/add-to-collection': typeof HubCollectionAddToCollectionRoute
+  '/hub/collection/view-collection': typeof HubCollectionViewCollectionRoute
   '/hub/$hubId': typeof HubHubIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
+  '/hub/collection/add-to-collection': typeof HubCollectionAddToCollectionRoute
+  '/hub/collection/view-collection': typeof HubCollectionViewCollectionRoute
   '/hub/$hubId/': typeof HubHubIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/hub/$hubId/$pageId' | '/hub/$hubId/'
+  fullPaths:
+    | '/'
+    | '/hub/$hubId/$pageId'
+    | '/hub/collection/add-to-collection'
+    | '/hub/collection/view-collection'
+    | '/hub/$hubId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/hub/$hubId/$pageId' | '/hub/$hubId'
-  id: '__root__' | '/' | '/hub/$hubId/$pageId' | '/hub/$hubId/'
+  to:
+    | '/'
+    | '/hub/$hubId/$pageId'
+    | '/hub/collection/add-to-collection'
+    | '/hub/collection/view-collection'
+    | '/hub/$hubId'
+  id:
+    | '__root__'
+    | '/'
+    | '/hub/$hubId/$pageId'
+    | '/hub/collection/add-to-collection'
+    | '/hub/collection/view-collection'
+    | '/hub/$hubId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   HubHubIdPageIdRoute: typeof HubHubIdPageIdRoute
+  HubCollectionAddToCollectionRoute: typeof HubCollectionAddToCollectionRoute
+  HubCollectionViewCollectionRoute: typeof HubCollectionViewCollectionRoute
   HubHubIdIndexRoute: typeof HubHubIdIndexRoute
 }
 
@@ -82,12 +120,28 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HubHubIdPageIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hub/collection/add-to-collection': {
+      id: '/hub/collection/add-to-collection'
+      path: '/hub/collection/add-to-collection'
+      fullPath: '/hub/collection/add-to-collection'
+      preLoaderRoute: typeof HubCollectionAddToCollectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hub/collection/view-collection': {
+      id: '/hub/collection/view-collection'
+      path: '/hub/collection/view-collection'
+      fullPath: '/hub/collection/view-collection'
+      preLoaderRoute: typeof HubCollectionViewCollectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   HubHubIdPageIdRoute: HubHubIdPageIdRoute,
+  HubCollectionAddToCollectionRoute: HubCollectionAddToCollectionRoute,
+  HubCollectionViewCollectionRoute: HubCollectionViewCollectionRoute,
   HubHubIdIndexRoute: HubHubIdIndexRoute,
 }
 export const routeTree = rootRouteImport

@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { AppSettingsProvider } from "../components/app-settings";
 import { TopBar } from "../components/top-bar";
+import { Toaster } from "../components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -131,6 +132,7 @@ function RootComponent() {
           <TopBar />
           <Outlet />
         </div>
+        <Toaster theme="dark" position="bottom-center" duration={2500} />
       </AppSettingsProvider>
     </QueryClientProvider>
   );
