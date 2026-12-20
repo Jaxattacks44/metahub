@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as HubHubIdIndexRouteImport } from './routes/hub.$hubId.index'
 import { Route as HubHubIdPageIdRouteImport } from './routes/hub.$hubId.$pageId'
 import { Route as HubCollectionAddToCollectionRouteImport } from './routes/hub.collection.add-to-collection'
+import { Route as HubCollectionCenterCardRouteImport } from './routes/hub.collection.center-card'
 import { Route as HubCollectionViewCollectionRouteImport } from './routes/hub.collection.view-collection'
 
 const IndexRoute = IndexRouteImport.update({
@@ -36,6 +37,11 @@ const HubCollectionAddToCollectionRoute =
     path: '/hub/collection/add-to-collection',
     getParentRoute: () => rootRouteImport,
   } as any)
+const HubCollectionCenterCardRoute = HubCollectionCenterCardRouteImport.update({
+  id: '/hub/collection/center-card',
+  path: '/hub/collection/center-card',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HubCollectionViewCollectionRoute =
   HubCollectionViewCollectionRouteImport.update({
     id: '/hub/collection/view-collection',
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
   '/hub/collection/add-to-collection': typeof HubCollectionAddToCollectionRoute
+  '/hub/collection/center-card': typeof HubCollectionCenterCardRoute
   '/hub/collection/view-collection': typeof HubCollectionViewCollectionRoute
   '/hub/$hubId/': typeof HubHubIdIndexRoute
 }
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
   '/hub/collection/add-to-collection': typeof HubCollectionAddToCollectionRoute
+  '/hub/collection/center-card': typeof HubCollectionCenterCardRoute
   '/hub/collection/view-collection': typeof HubCollectionViewCollectionRoute
   '/hub/$hubId': typeof HubHubIdIndexRoute
 }
@@ -62,6 +70,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
   '/hub/collection/add-to-collection': typeof HubCollectionAddToCollectionRoute
+  '/hub/collection/center-card': typeof HubCollectionCenterCardRoute
   '/hub/collection/view-collection': typeof HubCollectionViewCollectionRoute
   '/hub/$hubId/': typeof HubHubIdIndexRoute
 }
@@ -71,6 +80,7 @@ export interface FileRouteTypes {
     | '/'
     | '/hub/$hubId/$pageId'
     | '/hub/collection/add-to-collection'
+    | '/hub/collection/center-card'
     | '/hub/collection/view-collection'
     | '/hub/$hubId/'
   fileRoutesByTo: FileRoutesByTo
@@ -78,6 +88,7 @@ export interface FileRouteTypes {
     | '/'
     | '/hub/$hubId/$pageId'
     | '/hub/collection/add-to-collection'
+    | '/hub/collection/center-card'
     | '/hub/collection/view-collection'
     | '/hub/$hubId'
   id:
@@ -85,6 +96,7 @@ export interface FileRouteTypes {
     | '/'
     | '/hub/$hubId/$pageId'
     | '/hub/collection/add-to-collection'
+    | '/hub/collection/center-card'
     | '/hub/collection/view-collection'
     | '/hub/$hubId/'
   fileRoutesById: FileRoutesById
@@ -93,6 +105,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   HubHubIdPageIdRoute: typeof HubHubIdPageIdRoute
   HubCollectionAddToCollectionRoute: typeof HubCollectionAddToCollectionRoute
+  HubCollectionCenterCardRoute: typeof HubCollectionCenterCardRoute
   HubCollectionViewCollectionRoute: typeof HubCollectionViewCollectionRoute
   HubHubIdIndexRoute: typeof HubHubIdIndexRoute
 }
@@ -127,6 +140,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HubCollectionAddToCollectionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hub/collection/center-card': {
+      id: '/hub/collection/center-card'
+      path: '/hub/collection/center-card'
+      fullPath: '/hub/collection/center-card'
+      preLoaderRoute: typeof HubCollectionCenterCardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/hub/collection/view-collection': {
       id: '/hub/collection/view-collection'
       path: '/hub/collection/view-collection'
@@ -141,6 +161,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   HubHubIdPageIdRoute: HubHubIdPageIdRoute,
   HubCollectionAddToCollectionRoute: HubCollectionAddToCollectionRoute,
+  HubCollectionCenterCardRoute: HubCollectionCenterCardRoute,
   HubCollectionViewCollectionRoute: HubCollectionViewCollectionRoute,
   HubHubIdIndexRoute: HubHubIdIndexRoute,
 }
