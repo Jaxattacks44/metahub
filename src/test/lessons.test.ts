@@ -9,7 +9,6 @@ import {
   evaluateLessonAction,
   getLesson,
   getNextLessonId,
-  handTargetFor,
   markLessonCompleted,
   markLessonStarted,
   overallProgressPercent,
@@ -41,8 +40,8 @@ describe("lessons catalog and progress helpers", () => {
     );
     expect(getLesson("setup-basics").videoUrl).toBe("https://www.youtube.com/watch?v=7qPxe0eYaSE");
 
+    expect(LESSONS.map((lesson) => lesson.steps.length)).toEqual([4, 3, 4, 3]);
     for (const lesson of LESSONS) {
-      expect(lesson.steps.length).toBe(4);
       expect(lesson.videoUrl).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=/);
       expect(lesson.steps.every((step) => step.instruction.length > 10 && step.hint.length > 5)).toBe(
         true,
