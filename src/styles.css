@@ -403,3 +403,32 @@ html[data-accent="emerald"] {
     animation: none;
   }
 }
+
+/* Interactive Lessons: accent-colored hint pulse for the playmat zone the coach points to. */
+@keyframes lesson-hint-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--primary) 70%, transparent),
+      0 0 18px -4px color-mix(in oklab, var(--primary) 75%, transparent);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 3px color-mix(in oklab, var(--primary) 85%, transparent),
+      0 0 28px 2px color-mix(in oklab, var(--primary) 70%, transparent);
+  }
+}
+
+.lesson-hint {
+  animation: lesson-hint-pulse 1.35s ease-in-out infinite;
+  border-color: var(--primary) !important;
+  outline: 2px solid color-mix(in oklab, var(--primary) 65%, transparent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-hint {
+    animation: none;
+  }
+}

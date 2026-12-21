@@ -917,7 +917,7 @@ function StackButton({
     >
       <span className="relative block h-10 w-7" aria-hidden="true">
         <span className="absolute inset-0 translate-x-0.5 rotate-[5deg] rounded-md border border-primary/35 bg-primary/10" />
-        <span className="absolute inset-0 -translate-x-0.5 rounded-md border border-primary/55 bg-gradient-to-br from-primary/25 to-background/80 shadow-[inset_0_0_0_2px_color-mix(in_oklab,var(--background)_65%,transparent)]" />
+        <span className="absolute inset-0 -translate-x-0.5 rounded-md border border-primary/55 bg-gradient-to-br from-primary/25 to-background/80 shadow-inner" />
       </span>
       <span className="text-[10px] font-semibold text-foreground">{label}</span>
       <span className="text-[9px] text-muted-foreground">
