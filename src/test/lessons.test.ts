@@ -22,33 +22,46 @@ function runAction(lessonId: LessonId, stepIndex: number, board: BoardState, tar
 }
 
 describe("lessons catalog and progress helpers", () => {
-  it("defines the four requested interactive lessons with official video links", () => {
+  it("defines the eight requested interactive lessons with official video links", () => {
     expect(LESSONS.map((lesson) => lesson.id)).toEqual([
       "setup-basics",
       "first-turn",
       "attacking-knockouts",
       "evolving-retreating",
+      "special-conditions",
+      "trainer-sequencing",
+      "prize-race",
+      "bench-setup",
     ]);
     expect(LESSONS.map((lesson) => lesson.title)).toEqual([
       "Setup & Board Basics",
       "Your First Turn",
       "Attacking & Knockouts",
       "Evolving & Retreating",
+      "Special Conditions & Checkup",
+      "Trainer Cards & Sequencing",
+      "Prize Race & Knockouts",
+      "Bench Management & Setup",
     ]);
     expect(OFFICIAL_PLAYLIST_URL).toBe(
       "https://www.youtube.com/playlist?list=PLQWzKIaERirxzCBYxhCHh2kaDbSK6mkqs",
     );
     expect(getLesson("setup-basics").videoUrl).toBe("https://www.youtube.com/watch?v=7qPxe0eYaSE");
 
-    expect(LESSONS.map((lesson) => lesson.steps.length)).toEqual([4, 3, 4, 3]);
+    expect(LESSONS.map((lesson) => lesson.steps.length)).toEqual([4, 3, 4, 3, 9, 4, 3, 4]);
     for (const lesson of LESSONS) {
-      expect(lesson.videoUrl).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=/);
+      if (lesson.number <= 4) {
+        expect(lesson.videoUrl).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=/);
+      } else {
+        expect(lesson.videoUrl).toBe(OFFICIAL_PLAYLIST_URL);
+      }
       expect(lesson.steps.every((step) => step.instruction.length > 10 && step.hint.length > 5)).toBe(
         true,
       );
     }
     expect(getNextLessonId("setup-basics")).toBe("first-turn");
-    expect(getNextLessonId("evolving-retreating")).toBeNull();
+    expect(getNextLessonId("evolving-retreating")).toBe("special-conditions");
+    expect(getNextLessonId("bench-setup")).toBeNull();
   });
 
   it("parses localStorage progress safely and tracks status badges", () => {
@@ -68,7 +81,7 @@ describe("lessons catalog and progress helpers", () => {
     expect(parsed["first-turn"].status).toBe("in-progress");
     expect(parsed["attacking-knockouts"].status).toBe("not-started");
     expect(completedLessonCount(parsed)).toBe(2);
-    expect(overallProgressPercent(parsed)).toBe(50);
+    expect(overallProgressPercent(parsed)).toBe(25);
 
     let progress = emptyLessonsProgress();
     progress = markLessonStarted(progress, "setup-basics");
@@ -78,7 +91,7 @@ describe("lessons catalog and progress helpers", () => {
     progress = markLessonStarted(progress, "setup-basics");
     expect(progress["setup-basics"].status).toBe("completed");
     expect(completedLessonCount(progress)).toBe(1);
-    expect(overallProgressPercent(progress)).toBe(25);
+    expect(overallProgressPercent(progress)).toBe(13);
   });
 });
 
@@ -249,5 +262,171 @@ describe("lesson walkthrough transitions", () => {
     const afterComplete = runAction("evolving-retreating", 3, result.board, "bench-raichu");
     expect(afterComplete.correct).toBe(false);
     expect(afterComplete.completed).toBe(true);
+  });
+
+  it("walks through Poison, Burn, Sleep, Paralysis, and Confusion in Special Conditions", () => {
+    let board = createInitialBoard("special-conditions");
+    expect(board.opponentActive?.conditions).toEqual([
+      "poison",
+      "burn",
+      "sleep",
+      "paralyzed",
+    ]);
+    expect(board.playerActive?.conditions).toEqual(["confused"]);
+
+    let result = runAction("special-conditions", 0, board, "checkup");
+    expect(result.correct).toBe(false);
+    result = runAction("special-conditions", 0, board, "opponent-poison");
+    expect(result.correct).toBe(true);
+    expect(result.board.flags.conditionReviewed).toBe(true);
+    board = result.board;
+
+    result = runAction("special-conditions", 1, board, "checkup");
+    expect(result.correct).toBe(true);
+    expect(result.board.opponentActive?.hp).toBe(50);
+    expect(result.board.flags.checkupRan).toBe(true);
+    board = result.board;
+
+    result = runAction("special-conditions", 2, board, "opponent-burn");
+    expect(result.correct).toBe(true);
+    board = result.board;
+
+    result = runAction("special-conditions", 3, board, "checkup");
+    expect(result.correct).toBe(true);
+    expect(result.board.opponentActive?.hp).toBe(30);
+    expect(result.board.opponentActive?.conditions).not.toContain("burn");
+    expect(result.board.lastCoinFlip).toBe("heads");
+    board = result.board;
+
+    result = runAction("special-conditions", 4, board, "opponent-sleep");
+    expect(result.correct).toBe(true);
+    board = result.board;
+
+    result = runAction("special-conditions", 5, board, "checkup");
+    expect(result.correct).toBe(true);
+    expect(result.board.opponentActive?.conditions).toContain("sleep");
+    expect(result.board.lastCoinFlip).toBe("tails");
+    board = result.board;
+
+    result = runAction("special-conditions", 6, board, "opponent-paralyzed");
+    expect(result.correct).toBe(true);
+    board = result.board;
+
+    result = runAction("special-conditions", 7, board, "checkup");
+    expect(result.correct).toBe(true);
+    expect(result.board.opponentActive?.conditions).not.toContain("paralyzed");
+    board = result.board;
+
+    result = runAction("special-conditions", 8, board, "confusion-check");
+    expect(result.correct).toBe(true);
+    expect(result.board.playerActive?.hp).toBe(30);
+    expect(result.board.flags.confusionChecked).toBe(true);
+    expect(result.board.lastCoinFlip).toBe("tails");
+    expect(result.completed).toBe(true);
+  });
+
+  it("sequences Item before Supporter, attaches a Tool, and plays a Stadium", () => {
+    let board = createInitialBoard("trainer-sequencing");
+    expect(board.hand.map((card) => card.kind)).toEqual([
+      "item",
+      "supporter",
+      "tool",
+      "stadium",
+    ]);
+
+    let result = runAction("trainer-sequencing", 0, board, "hand-supporter");
+    expect(result.correct).toBe(false);
+    result = runAction("trainer-sequencing", 0, board, "hand-item");
+    expect(result.correct).toBe(true);
+    expect(result.board.flags.itemUsed).toBe(true);
+    expect(result.board.hand.some((card) => card.kind === "item")).toBe(false);
+    board = result.board;
+
+    result = runAction("trainer-sequencing", 1, board, "hand-tool");
+    expect(result.correct).toBe(false);
+    result = runAction("trainer-sequencing", 1, board, "hand-supporter");
+    expect(result.correct).toBe(true);
+    expect(result.board.flags.supporterUsed).toBe(true);
+    board = result.board;
+
+    result = runAction("trainer-sequencing", 2, board, "hand-stadium");
+    expect(result.correct).toBe(false);
+    result = runAction("trainer-sequencing", 2, board, "hand-tool");
+    expect(result.correct).toBe(true);
+    expect(result.board.playerActive?.tool).toBe("Brave Charm");
+    expect(result.board.flags.toolAttached).toBe(true);
+    board = result.board;
+
+    result = runAction("trainer-sequencing", 3, board, "hand-stadium");
+    expect(result.correct).toBe(true);
+    expect(result.board.stadium).toBe("Artazon");
+    expect(result.board.flags.stadiumPlayed).toBe(true);
+    expect(result.completed).toBe(true);
+  });
+
+  it("applies Weakness to a 2-Prize ex and takes the final Prize Cards", () => {
+    let board = createInitialBoard("prize-race");
+    expect(board.opponentActive?.name).toBe("Gyarados ex");
+    expect(board.opponentActive?.hp).toBe(180);
+    expect(board.prizes.player).toBe(2);
+
+    let result = runAction("prize-race", 0, board, "playerAttack");
+    expect(result.correct).toBe(false);
+    result = runAction("prize-race", 0, board, "opponentWeakness");
+    expect(result.correct).toBe(true);
+    expect(result.board.flags.weaknessChecked).toBe(true);
+    board = result.board;
+
+    result = runAction("prize-race", 1, board, "prizes");
+    expect(result.correct).toBe(false);
+    result = runAction("prize-race", 1, board, "playerAttack");
+    expect(result.correct).toBe(true);
+    expect(result.board.opponentActive?.hp).toBe(0);
+    expect(result.board.prizes.player).toBe(2);
+    board = result.board;
+
+    result = runAction("prize-race", 2, board, "playerAttack");
+    expect(result.correct).toBe(false);
+    result = runAction("prize-race", 2, board, "prizes");
+    expect(result.correct).toBe(true);
+    expect(result.board.prizes.player).toBe(0);
+    expect(result.board.flags.matchClosed).toBe(true);
+    expect(result.completed).toBe(true);
+  });
+
+  it("powers up a benched backup, survives a knockout, and promotes it to Active", () => {
+    let board = createInitialBoard("bench-setup");
+
+    let result = runAction("bench-setup", 0, board, "hand-energy");
+    expect(result.correct).toBe(false);
+    result = runAction("bench-setup", 0, board, "hand-tynamo");
+    expect(result.correct).toBe(true);
+    expect(result.board.playerBench.some((slot) => slot?.id === "tynamo")).toBe(true);
+    board = result.board;
+
+    result = runAction("bench-setup", 1, board, "hand-tynamo");
+    expect(result.correct).toBe(false);
+    result = runAction("bench-setup", 1, board, "hand-energy");
+    expect(result.correct).toBe(true);
+    const benched = result.board.playerBench.find((slot) => slot?.id === "tynamo");
+    expect(benched?.energy).toEqual(["lightning"]);
+    board = result.board;
+
+    result = runAction("bench-setup", 2, board, "playerAttack");
+    expect(result.correct).toBe(false);
+    result = runAction("bench-setup", 2, board, "opponentAttack");
+    expect(result.correct).toBe(true);
+    expect(result.board.playerActive?.hp).toBe(0);
+    expect(result.board.flags.activeKnockedOut).toBe(true);
+    board = result.board;
+
+    result = runAction("bench-setup", 3, board, "playerActive");
+    expect(result.correct).toBe(false);
+    result = runAction("bench-setup", 3, board, "bench-tynamo");
+    expect(result.correct).toBe(true);
+    expect(result.board.playerActive?.id).toBe("tynamo");
+    expect(result.board.playerActive?.energy).toEqual(["lightning"]);
+    expect(result.board.flags.backupPromoted).toBe(true);
+    expect(result.completed).toBe(true);
   });
 });
