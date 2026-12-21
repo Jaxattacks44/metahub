@@ -1,6 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 
-import { BattleAssistant } from "@/components/battle/battle-assistant";
+import { RouteLoading } from "@/components/route-loading";
+
+const BattleAssistant = lazy(() =>
+  import("@/components/battle/battle-assistant").then((module) => ({
+    default: module.BattleAssistant,
+  })),
+);
 
 export const Route = createFileRoute("/hub/battle/battle-assistant")({
   head: () => ({
@@ -17,5 +24,9 @@ export const Route = createFileRoute("/hub/battle/battle-assistant")({
 });
 
 function BattleAssistantPage() {
-  return <BattleAssistant />;
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <BattleAssistant />
+    </Suspense>
+  );
 }

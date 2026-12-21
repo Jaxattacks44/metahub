@@ -344,12 +344,12 @@ function imageDimensions(image: HTMLImageElement): { width: number; height: numb
 
 function createNameCropCanvas(image: HTMLImageElement): HTMLCanvasElement {
   const { width, height } = imageDimensions(image);
-  return createCropCanvas(image, getCardNameCrop(width, height), 900, 1500);
+  return createCropCanvas(image, getCardNameCrop(width, height), 640, 1000);
 }
 
 function createNumberCropCanvas(image: HTMLImageElement): HTMLCanvasElement {
   const { width, height } = imageDimensions(image);
-  return createCropCanvas(image, getCardNumberCrop(width, height), 1100, 1600);
+  return createCropCanvas(image, getCardNumberCrop(width, height), 800, 1200);
 }
 
 type TesseractValues = {
@@ -365,6 +365,53 @@ type TesseractLog = {
 
 function abortError(): Error {
   return new DOMException("Card scan cancelled", "AbortError");
+}
+
+type TesseractWorker = Awaited<ReturnType<TesseractValues["createWorker"]>>;
+
+let sharedWorker: Promise<TesseractWorker> | null = null;
+let activeLogger: ((message: TesseractLog) => void) | null = null;
+let scanQueue: Promise<void> = Promise.resolve();
+
+/** One worker handles one recognize at a time, so scans run one after another. */
+function acquireScanLock(): Promise<() => void> {
+  let release!: () => void;
+  const turn = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const previous = scanQueue;
+  scanQueue = previous.then(() => turn);
+  return previous.then(() => release);
+}
+
+function getSharedWorker(): Promise<TesseractWorker> {
+  if (sharedWorker) return sharedWorker;
+  const created = (async () => {
+    const imported = (await import("tesseract.js")) as unknown as Partial<TesseractValues> & {
+      default?: Partial<TesseractValues>;
+    };
+    const Tesseract = (imported.default ?? imported) as TesseractValues;
+    const worker = await Tesseract.createWorker("eng", Tesseract.OEM.LSTM_ONLY, {
+      logger: (message: TesseractLog) => activeLogger?.(message),
+    });
+    await worker.setParameters({
+      tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+      preserve_interword_spaces: "1",
+      user_defined_dpi: "300",
+    });
+    return worker;
+  })();
+  sharedWorker = created;
+  created.catch(() => {
+    if (sharedWorker === created) sharedWorker = null;
+  });
+  return created;
+}
+
+function resetSharedWorker(): void {
+  const current = sharedWorker;
+  sharedWorker = null;
+  void current?.then((worker) => worker.terminate()).catch(() => {});
 }
 
 /** Runs local browser OCR on the name strip and lower corner strip to detect name and number. */
@@ -388,37 +435,23 @@ export async function scanCardName(
   const numberCanvas = createNumberCropCanvas(image);
   report(8, "Starting scanner...");
 
-  const imported = (await import("tesseract.js")) as unknown as Partial<TesseractValues> & {
-    default?: Partial<TesseractValues>;
-  };
-  const Tesseract = (imported.default ?? imported) as TesseractValues;
-
   let phase: "name" | "number" = "name";
-  let worker: Awaited<ReturnType<TesseractValues["createWorker"]>> | null = null;
-  const stopWorker = () => {
-    if (worker) void worker.terminate().catch(() => {});
+  const releaseLock = await acquireScanLock();
+  if (signal?.aborted) {
+    releaseLock();
+    throw abortError();
+  }
+
+  activeLogger = (message: TesseractLog) => {
+    const status = message.status ?? "scanning";
+    report(weightedProgress(status, message.progress ?? 0, phase), statusLabel(status, phase));
   };
+  // Recognition can't be cancelled mid-run, so an abort drops the shared worker; the next scan makes a fresh one.
+  const stopWorker = () => resetSharedWorker();
   signal?.addEventListener("abort", stopWorker, { once: true });
 
   try {
-    worker = await Tesseract.createWorker("eng", Tesseract.OEM.LSTM_ONLY, {
-      logger: (message: TesseractLog) => {
-        const status = message.status ?? "scanning";
-        report(
-          weightedProgress(status, message.progress ?? 0, phase),
-          statusLabel(status, phase),
-        );
-      },
-    });
-
-    if (signal?.aborted) throw abortError();
-
-    await worker.setParameters({
-      tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
-      preserve_interword_spaces: "1",
-      user_defined_dpi: "300",
-    });
-
+    const worker = await getSharedWorker();
     if (signal?.aborted) throw abortError();
     phase = "name";
     report(55, "Reading card name...");
@@ -453,8 +486,7 @@ export async function scanCardName(
     return { name, cardNumber, rawText, confidence, sure };
   } finally {
     signal?.removeEventListener("abort", stopWorker);
-    if (worker) {
-      await Promise.resolve(worker.terminate()).catch(() => {});
-    }
+    activeLogger = null;
+    releaseLock();
   }
 }

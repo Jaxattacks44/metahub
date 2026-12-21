@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 
-import { Lessons } from "@/components/battle/lessons";
+import { RouteLoading } from "@/components/route-loading";
+
+const Lessons = lazy(() =>
+  import("@/components/battle/lessons").then((module) => ({ default: module.Lessons })),
+);
 
 export const Route = createFileRoute("/hub/battle/lessons")({
   head: () => ({
@@ -17,5 +22,9 @@ export const Route = createFileRoute("/hub/battle/lessons")({
 });
 
 function LessonsPage() {
-  return <Lessons />;
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <Lessons />
+    </Suspense>
+  );
 }

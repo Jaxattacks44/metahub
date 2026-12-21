@@ -1,6 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 
-import { CardCenteringTool } from "@/components/collection/card-centering-tool";
+import { RouteLoading } from "@/components/route-loading";
+
+const CardCenteringTool = lazy(() =>
+  import("@/components/collection/card-centering-tool").then((module) => ({
+    default: module.CardCenteringTool,
+  })),
+);
 
 export const Route = createFileRoute("/hub/collection/center-card")({
   head: () => ({
@@ -17,5 +24,9 @@ export const Route = createFileRoute("/hub/collection/center-card")({
 });
 
 function CenterCardPage() {
-  return <CardCenteringTool />;
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <CardCenteringTool />
+    </Suspense>
+  );
 }
