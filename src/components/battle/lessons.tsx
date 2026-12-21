@@ -703,6 +703,17 @@ function PokemonCard({
           <span className="text-[9px] text-muted-foreground">No Energy attached</span>
         )}
       </div>
+      {pokemon.tool && (
+        <p className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary">
+          Tool: {pokemon.tool}
+        </p>
+      )}
+      {conditionBadges}
+      {pokemon.hp === 0 && (
+        <p className="mt-2 inline-flex rounded-full border border-rose-400/50 bg-rose-500/20 px-2 py-0.5 text-[9px] font-bold tracking-wider text-rose-200 uppercase">
+          Knocked Out
+        </p>
+      )}
     </>
   );
 
@@ -724,6 +735,40 @@ function PokemonCard({
     </div>
   );
 
+  const conditionBadges =
+    pokemon.conditions && pokemon.conditions.length > 0 ? (
+      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+        {pokemon.conditions.map((condition) => {
+          const conditionStyle = CONDITION_STYLES[condition];
+          if (isPlayer) {
+            return (
+              <span
+                key={condition}
+                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[8px] font-semibold tracking-wide uppercase ${conditionStyle.chip} ${conditionStyle.glow}`}
+              >
+                {conditionStyle.label}
+              </span>
+            );
+          }
+          const conditionTarget = `opponent-${condition}`;
+          return (
+            <button
+              key={condition}
+              type="button"
+              data-lesson-target={conditionTarget}
+              onClick={() => onAction(conditionTarget)}
+              aria-label={`${conditionStyle.label} condition on ${pokemon.name}`}
+              className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[8px] font-semibold tracking-wide uppercase transition hover:brightness-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${conditionStyle.chip} ${conditionStyle.glow} ${hintClass(
+                conditionTarget,
+              )}`}
+            >
+              {conditionStyle.label}
+            </button>
+          );
+        })}
+      </div>
+    ) : null;
+
   return (
     <div
       className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br p-2.5 ${style.border} ${style.gradient}`}
@@ -741,14 +786,7 @@ function PokemonCard({
           {header}
         </button>
       ) : (
-        <div className="rounded-xl p-1">
-          {header}
-          {pokemon.hp === 0 && (
-            <p className="mt-2 inline-flex rounded-full border border-rose-400/50 bg-rose-500/20 px-2 py-0.5 text-[9px] font-bold tracking-wider text-rose-200 uppercase">
-              Knocked Out
-            </p>
-          )}
-        </div>
+        <div className="rounded-xl p-1">{header}</div>
       )}
 
       {isPlayer ? (
@@ -764,9 +802,31 @@ function PokemonCard({
           {attackDetails}
         </button>
       ) : (
-        <div className="mt-2 rounded-xl border border-border/65 bg-background/40 px-2 py-1.5">
+        <button
+          type="button"
+          data-lesson-target="opponentAttack"
+          onClick={() => onAction("opponentAttack")}
+          aria-label={`${pokemon.name} attack: ${pokemon.attack.name}, cost ${pokemon.attack.cost.length} Energy, ${pokemon.attack.damage} damage`}
+          className={`mt-2 w-full rounded-xl border border-border/65 bg-background/40 px-2 py-1.5 text-left transition hover:border-primary/45 hover:bg-background/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${hintClass(
+            "opponentAttack",
+          )}`}
+        >
           {attackDetails}
-        </div>
+        </button>
+      )}
+
+      {isPlayer && pokemon.conditions?.includes("confused") && (
+        <button
+          type="button"
+          data-lesson-target="confusion-check"
+          onClick={() => onAction("confusion-check")}
+          aria-label={`Try Confused Attack with ${pokemon.name}`}
+          className={`mt-2 w-full rounded-xl border border-violet-400/45 bg-violet-500/10 px-2 py-1.5 text-left text-[10px] font-semibold text-violet-100 transition hover:border-violet-300/70 hover:bg-violet-500/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${hintClass(
+            "confusion-check",
+          )}`}
+        >
+          Try Confused Attack — flip a coin
+        </button>
       )}
 
       {isPlayer ? (
@@ -805,25 +865,40 @@ function PokemonCard({
           )}
         </div>
       ) : (
-        pokemon.weakness && (
-          <button
-            type="button"
-            data-lesson-target="opponentWeakness"
-            onClick={() => onAction("opponentWeakness")}
-            aria-label={`Weakness: ${TYPE_STYLES[pokemon.weakness].label} ×${
-              pokemon.weaknessMultiplier ?? 2
-            }`}
-            className={`mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-400/10 px-2 py-1.5 text-left text-[9px] text-amber-100 transition hover:border-amber-300/60 hover:bg-amber-400/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${hintClass(
-              "opponentWeakness",
-            )}`}
-          >
-            <span className="inline-flex items-center gap-1">
-              <span className="font-semibold tracking-wide uppercase">Weakness</span>
-              <EnergyIcon type={pokemon.weakness} />
-            </span>
-            <span className="font-bold">×{pokemon.weaknessMultiplier ?? 2}</span>
-          </button>
-        )
+        <>
+          {pokemon.weakness && (
+            <button
+              type="button"
+              data-lesson-target="opponentWeakness"
+              onClick={() => onAction("opponentWeakness")}
+              aria-label={`Weakness: ${TYPE_STYLES[pokemon.weakness].label} ×${
+                pokemon.weaknessMultiplier ?? 2
+              }`}
+              className={`mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-400/10 px-2 py-1.5 text-left text-[9px] text-amber-100 transition hover:border-amber-300/60 hover:bg-amber-400/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${hintClass(
+                "opponentWeakness",
+              )}`}
+            >
+              <span className="inline-flex items-center gap-1">
+                <span className="font-semibold tracking-wide uppercase">Weakness</span>
+                <EnergyIcon type={pokemon.weakness} />
+              </span>
+              <span className="font-bold">×{pokemon.weaknessMultiplier ?? 2}</span>
+            </button>
+          )}
+          {(pokemon.conditions?.length ?? 0) > 0 && (
+            <button
+              type="button"
+              data-lesson-target="checkup"
+              onClick={() => onAction("checkup")}
+              aria-label={`Run Pokémon Checkup for ${pokemon.name}`}
+              className={`mt-2 w-full rounded-xl border border-primary/40 bg-primary/10 px-2 py-1.5 text-left text-[10px] font-semibold text-primary transition hover:border-primary/65 hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${hintClass(
+                "checkup",
+              )}`}
+            >
+              Run Pokémon Checkup
+            </button>
+          )}
+        </>
       )}
     </div>
   );
@@ -903,6 +978,30 @@ function HandCard({
       >
         <span className="inline-flex w-fit rounded-full border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[8px] font-semibold tracking-wide text-primary uppercase">
           Supporter
+        </span>
+        <span className="text-[11px] leading-tight font-semibold text-foreground">
+          {card.name}
+        </span>
+        <span className="text-[9px] leading-snug text-muted-foreground">{card.detail}</span>
+      </button>
+    );
+  }
+
+  if (card.kind === "item" || card.kind === "tool" || card.kind === "stadium") {
+    const kindLabel =
+      card.kind === "item" ? "Item" : card.kind === "tool" ? "Pokémon Tool" : "Stadium";
+    return (
+      <button
+        type="button"
+        data-lesson-target={target}
+        onClick={onClick}
+        aria-label={`${card.name} ${kindLabel} in hand`}
+        className={baseClass}
+      >
+        <span
+          className={`inline-flex h-7 w-7 items-center justify-center rounded-full border ${style.chip}`}
+        >
+          <TypeIcon className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
         <span className="text-[11px] leading-tight font-semibold text-foreground">
           {card.name}
