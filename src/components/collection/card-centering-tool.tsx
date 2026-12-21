@@ -609,7 +609,7 @@ export function CardCenteringTool() {
                 </p>
               )}
               <button
-type="button"
+                type="button"
                 disabled={!image}
                 onClick={() => setHasCalculated(true)}
                 className={cn(primaryPill, "mt-3 h-9 px-3.5")}
