@@ -215,7 +215,10 @@ function createNameCropCanvas(image: HTMLImageElement): HTMLCanvasElement {
     const pixels = context.getImageData(0, 0, width, height);
     const data = pixels.data;
     for (let i = 0; i < data.length; i += 4) {
-      const gray = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+      const red = data[i] ?? 0;
+      const green = data[i + 1] ?? 0;
+      const blue = data[i + 2] ?? 0;
+      const gray = Math.round(0.299 * red + 0.587 * green + 0.114 * blue);
       const boosted = Math.max(0, Math.min(255, (gray - 128) * 1.25 + 128));
       data[i] = boosted;
       data[i + 1] = boosted;
