@@ -41,6 +41,13 @@ export type MatchState = {
   opponentPrizes: PrizeStatus[];
 };
 
+export type AdvanceTurnResult = {
+  state: MatchState;
+  fromSide: TurnSide;
+  toSide: TurnSide;
+  messages: string[];
+};
+
 const prizeStatusSchema = z.enum(["remaining", "taken"]);
 const coinSideSchema = z.enum(["heads", "tails"]);
 
@@ -172,6 +179,69 @@ export function recordCoinFlip(state: MatchState, result: CoinSide): MatchState 
   return {
     ...state,
     coinHistory: [result, ...state.coinHistory].slice(0, FLIP_HISTORY_LIMIT),
+  };
+}
+
+/**
+ * Ends the current turn, runs Pokémon Checkup, flips the active side, and clears
+ * once-per-turn actions. The active Pokémon's conditions are tracked in this
+ * single-Pokémon companion, so ending a turn is also the end of its turn for
+ * Paralyzed's automatic recovery.
+ */
+export function advanceTurn(
+  state: MatchState,
+  random: () => number = Math.random,
+): AdvanceTurnResult {
+  const fromSide = state.turnSide;
+  const toSide: TurnSide = fromSide === "you" ? "opponent" : "you";
+  const remaining = new Set(state.conditions);
+  const messages: string[] = [];
+  let next = state;
+
+  if (remaining.has("poison")) {
+    next = adjustDamage(next, 10);
+    messages.push("Poison: +10 damage");
+  }
+
+  if (remaining.has("burn")) {
+    next = adjustDamage(next, 20);
+    const coin = flipCoin(random);
+    next = recordCoinFlip(next, coin);
+    if (coin === "heads") {
+      remaining.delete("burn");
+      messages.push("Burn: +20 damage — flipped HEADS, cured!");
+    } else {
+      messages.push("Burn: +20 damage — flipped TAILS, still Burned");
+    }
+  }
+
+  if (remaining.has("asleep")) {
+    const coin = flipCoin(random);
+    next = recordCoinFlip(next, coin);
+    if (coin === "heads") {
+      remaining.delete("asleep");
+      messages.push("Asleep: flipped HEADS, woke up!");
+    } else {
+      messages.push("Asleep: flipped TAILS, still Asleep");
+    }
+  }
+
+  if (remaining.has("paralyzed")) {
+    remaining.delete("paralyzed");
+    messages.push("Paralyzed cleared");
+  }
+
+  return {
+    state: {
+      ...next,
+      conditions: CONDITION_IDS.filter((id) => remaining.has(id)),
+      turn: clamp(state.turn + 1, MIN_TURN, MAX_TURN),
+      turnSide: toSide,
+      actions: { supporter: false, energy: false, retreated: false },
+    },
+    fromSide,
+    toSide,
+    messages,
   };
 }
 

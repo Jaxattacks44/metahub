@@ -59,5 +59,19 @@ export function useBattleAssistant() {
     [],
   );
 
-  return { match, update };
+  /**
+   * Runs a state transition against the latest stored match and returns a
+   * derived result to the component for transient UI feedback. Use only when
+   * the transition must happen exactly once because it consumes randomness.
+   */
+  const updateWithResult = useCallback(
+    <T,>(updater: (current: MatchState) => { state: MatchState; result: T }): T => {
+      const next = updater(read());
+      write(next.state);
+      return next.result;
+    },
+    [],
+  );
+
+  return { match, update, updateWithResult };
 }

@@ -304,3 +304,102 @@ html[data-accent="emerald"] {
     animation: none;
   }
 }
+
+/* Battle Assistant turn transition and Pokémon Checkup feedback. */
+@keyframes ba-turn-twirl {
+  0% {
+    opacity: 0.65;
+    transform: rotate(0deg) scale(0.82);
+  }
+
+  55% {
+    opacity: 1;
+    transform: rotate(205deg) scale(1.16);
+  }
+
+  100% {
+    opacity: 1;
+    transform: rotate(180deg) scale(1);
+  }
+}
+
+@keyframes ba-badge-flash {
+  0% {
+    opacity: 0;
+    box-shadow: 0 0 0 0 currentColor;
+  }
+
+  30% {
+    opacity: 0.9;
+    box-shadow:
+      0 0 0 3px currentColor,
+      0 0 26px 6px currentColor;
+  }
+
+  100% {
+    opacity: 0;
+    box-shadow:
+      0 0 0 10px transparent,
+      0 0 0 0 transparent;
+  }
+}
+
+@keyframes ba-turn-banner {
+  0% {
+    opacity: 0;
+    transform: translateY(5px) scale(0.94);
+  }
+
+  22% {
+    opacity: 1;
+    transform: translateY(0) scale(1.04);
+  }
+
+  68% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@keyframes ba-checkup-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ba-turn-arrow {
+  animation: ba-turn-twirl 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  filter: drop-shadow(0 0 6px var(--primary));
+}
+
+.ba-turn-flash {
+  animation: ba-badge-flash 620ms ease-out both;
+}
+
+.ba-turn-banner {
+  animation: ba-turn-banner 600ms ease-out both;
+}
+
+.ba-checkup-in {
+  animation: ba-checkup-in 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ba-turn-arrow,
+  .ba-turn-flash,
+  .ba-turn-banner,
+  .ba-checkup-in {
+    animation: none;
+  }
+}
