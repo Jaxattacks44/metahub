@@ -8,12 +8,35 @@ import {
   clampGuidePosition,
   createSampleCardDataUrl,
   freshGuides,
+  gradeByCompany,
   gradeCentering,
+  type CardSide,
+  type CenteringRatios,
+  type GradingCompanyId,
   type GuidePositions,
 } from "@/lib/centering";
 
 function guides(overrides: Partial<GuidePositions> = {}): GuidePositions {
   return { ...DEFAULT_GUIDES, ...overrides };
+}
+
+function companyGrade(
+  worst: number,
+  side: CardSide,
+  id: GradingCompanyId,
+): string | undefined {
+  const ratios: CenteringRatios = { left: worst, right: 100 - worst, top: 50, bottom: 50 };
+  return gradeByCompany(ratios, side).find((item) => item.id === id)?.grade;
+}
+
+function expectThresholds(
+  company: GradingCompanyId,
+  side: CardSide,
+  cases: readonly [number, string][],
+) {
+  for (const [worst, expected] of cases) {
+    expect(companyGrade(worst, side, company)).toBe(expected);
+  }
 }
 
 describe("centering measurements", () => {

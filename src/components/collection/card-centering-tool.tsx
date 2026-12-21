@@ -32,11 +32,11 @@ import {
   clampGuidePosition,
   createSampleCardDataUrl,
   freshGuides,
-  gradeCentering,
+  gradeByCompany,
   guideMeta,
   isOuterGuide,
   type CardSide,
-  type GradeEstimate,
+  type CompanyGradeTier,
   type GuideKey,
   type GuidePositions,
 } from "@/lib/centering";
@@ -64,11 +64,11 @@ type DragState = {
   offset: number;
 };
 
-function gradeTone(grade: GradeEstimate["grade"]): string {
-  if (grade === 10) return "border-primary/60 bg-primary/15 text-primary shadow-glow-sm";
-  if (grade === 9) return "border-primary/45 bg-primary/10 text-primary";
-  if (grade === 8) return "border-amber-300/40 bg-amber-300/10 text-amber-200";
-  if (grade === 7) return "border-amber-400/40 bg-amber-400/10 text-amber-300";
+function companyTone(tier: CompanyGradeTier): string {
+  if (tier === "top") return "border-primary/70 bg-primary/20 text-primary shadow-glow-sm";
+  if (tier === "premium") return "border-primary/45 bg-primary/10 text-primary";
+  if (tier === "mid") return "border-amber-300/40 bg-amber-300/10 text-amber-200";
+  if (tier === "low") return "border-amber-400/40 bg-amber-400/10 text-amber-300";
   return "border-rose-400/45 bg-rose-400/10 text-rose-300";
 }
 
@@ -112,6 +112,7 @@ export function CardCenteringTool() {
   const [outerLocked, setOuterLocked] = useState(false);
   const [activeGuide, setActiveGuide] = useState<GuideKey | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [hasCalculated, setHasCalculated] = useState(false);
 
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -121,7 +122,11 @@ export function CardCenteringTool() {
 
   const preset = CARD_PRESETS[side];
   const ratios = useMemo(() => centeringRatios(guides), [guides]);
-  const grade = useMemo(() => gradeCentering(ratios), [ratios]);
+  const companyGrades = useMemo(() => gradeByCompany(ratios, side), [ratios, side]);
+  const worstSide = useMemo(
+    () => Math.max(ratios.left, ratios.right, ratios.top, ratios.bottom),
+    [ratios],
+  );
 
   useEffect(
     () => () => {
@@ -139,6 +144,7 @@ export function CardCenteringTool() {
   function resetPlacement() {
     setGuides(freshGuides());
     setActiveGuide(null);
+    setHasCalculated(false);
   }
 
   function resetAll() {
@@ -167,7 +173,6 @@ export function CardCenteringTool() {
 
   function handleSideChange(next: CardSide) {
     setSide(next);
-    resetPlacement();
   }
 
   function pointerPercent(clientX: number, clientY: number, axis: "x" | "y"): number | null {
@@ -208,6 +213,7 @@ export function CardCenteringTool() {
     const pointer = pointerPercent(event.clientX, event.clientY, meta.axis);
     if (pointer === null) return;
     setGuides((prev) => clampGuidePosition(prev, drag.key, pointer + drag.offset));
+    setHasCalculated(true);
   }
 
   function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
@@ -231,6 +237,7 @@ export function CardCenteringTool() {
       event.preventDefault();
       if (event.shiftKey) delta *= 4;
       setGuides((prev) => clampGuidePosition(prev, key, prev[key] + delta));
+      setHasCalculated(true);
     };
   }
 
@@ -426,7 +433,11 @@ export function CardCenteringTool() {
                     step={1}
                     value={[zoom]}
                     disabled={!image}
-                    onValueChange={(values) => setZoom(values[0] ?? 100)}
+                    onValueChange={(values) => {
+                      const nextZoom = values[0] ?? 100;
+                      if (nextZoom !== zoom) setHasCalculated(false);
+                      setZoom(nextZoom);
+                    }}
                   />
                 </div>
                 <div>
@@ -441,7 +452,11 @@ export function CardCenteringTool() {
                     step={0.5}
                     value={[rotation]}
                     disabled={!image}
-                    onValueChange={(values) => setRotation(values[0] ?? 0)}
+                    onValueChange={(values) => {
+                      const nextRotation = values[0] ?? 0;
+                      if (nextRotation !== rotation) setHasCalculated(false);
+                      setRotation(nextRotation);
+                    }}
                   />
                 </div>
               </div>
@@ -524,7 +539,11 @@ export function CardCenteringTool() {
                 )}
               </div>
 
-              <p className="mt-3 text-center text-xs text-muted-foreground">
+              <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground italic">
+                For accurate results, photograph a trading card flat, straight-on, with all four
+                edges visible.
+              </p>
+              <p className="mt-1 text-center text-xs text-muted-foreground">
                 Drag any line or handle to align it. Fine-tune with the arrow keys when a guide is
                 focused.
               </p>
@@ -570,22 +589,77 @@ export function CardCenteringTool() {
                   Grading estimate
                 </p>
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  Worst side {grade.worst}%
+                  Worst side {hasCalculated ? `${worstSide}%` : "—"}
                 </span>
               </div>
               <div
                 className={cn(
                   "mt-3 inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold",
-                  gradeTone(grade.grade),
+                  hasCalculated
+                    ? "border-primary/45 bg-primary/10 text-primary"
+                    : "border-border bg-card/50 text-muted-foreground",
                 )}
               >
                 <Award className="size-4 shrink-0" />
-                <span>{grade.label}</span>
+                <span>{hasCalculated ? "Centering calculated" : "—"}</span>
               </div>
+              {!hasCalculated && (
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  Align the outer &amp; inner lines to your card&apos;s borders to calculate grade
+                </p>
+              )}
+              <button
+type="button"
+                disabled={!image}
+                onClick={() => setHasCalculated(true)}
+                className={cn(primaryPill, "mt-3 h-9 px-3.5")}
+              >
+                <Award className="size-4" />
+                Calculate Grade
+              </button>
               <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                Front-threshold estimate from the worst of the left/right and top/bottom ratios.
+                Estimates use the worst side of the left/right and top/bottom ratios.
               </p>
             </div>
+
+            {hasCalculated && (
+              <div className="mt-5 rounded-2xl border border-border/80 bg-background/45 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
+                    Grading company comparison
+                  </p>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {preset.label} · worst {worstSide}%
+                  </span>
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  {companyGrades.map((company) => (
+                    <div
+                      key={company.id}
+                      className="flex min-w-0 flex-col items-center rounded-xl border border-border/70 bg-card/35 px-2 py-3 text-center"
+                    >
+                      <span className="text-sm font-semibold text-foreground">{company.name}</span>
+                      {company.subtitle && (
+                        <span className="text-[0.65rem] tracking-[0.16em] text-muted-foreground uppercase">
+                          {company.subtitle}
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          "mt-2 flex min-h-14 w-full items-center justify-center rounded-lg border px-1.5 py-2 text-[0.7rem] leading-tight font-semibold",
+                          companyTone(company.tier),
+                        )}
+                      >
+                        {company.grade}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                  Official grades also depend on corners, edges, and surface—not just centering.
+                </p>
+              </div>
+            )}
 
             <div className="mt-5 space-y-4 border-t border-border/70 pt-5">
               <div>

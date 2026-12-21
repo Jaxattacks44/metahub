@@ -156,6 +156,96 @@ export function gradeCentering(ratios: CenteringRatios): GradeEstimate {
   return { worst, grade: null, label: "Off-Center (< 7)" };
 }
 
+export type GradingCompanyId = "PSA" | "BGS" | "SGC";
+
+export type CompanyGradeTier = "top" | "premium" | "mid" | "low" | "below";
+
+export type CompanyGradeEstimate = {
+  id: GradingCompanyId;
+  name: string;
+  subtitle?: string;
+  grade: string;
+  tier: CompanyGradeTier;
+};
+
+type CompanyGradeRule = {
+  max: number;
+  grade: string;
+  tier: CompanyGradeTier;
+};
+
+const COMPANY_META: readonly { id: GradingCompanyId; name: string; subtitle?: string }[] = [
+  { id: "PSA", name: "PSA" },
+  { id: "BGS", name: "BGS", subtitle: "Beckett" },
+  { id: "SGC", name: "SGC" },
+];
+
+const COMPANY_RULES: Record<GradingCompanyId, Record<CardSide, readonly CompanyGradeRule[]>> = {
+  PSA: {
+    front: [
+      { max: 55, grade: "Gem Mint 10", tier: "top" },
+      { max: 60, grade: "Mint 9", tier: "premium" },
+      { max: 65, grade: "NM-MT 8", tier: "mid" },
+      { max: 70, grade: "NM 7", tier: "low" },
+      { max: Infinity, grade: "Below 7", tier: "below" },
+    ],
+    back: [
+      { max: 75, grade: "Gem Mint 10", tier: "top" },
+      { max: 90, grade: "Mint 9 / NM-MT 8", tier: "premium" },
+      { max: Infinity, grade: "Below 8", tier: "below" },
+    ],
+  },
+  BGS: {
+    front: [
+      { max: 50, grade: "Black Label 10", tier: "top" },
+      { max: 55, grade: "Gem Mint 9.5", tier: "premium" },
+      { max: 60, grade: "Mint 9", tier: "premium" },
+      { max: 65, grade: "NM-MT+ 8.5", tier: "mid" },
+      { max: Infinity, grade: "Below 8.5", tier: "below" },
+    ],
+    back: [
+      { max: 55, grade: "Black Label 10", tier: "top" },
+      { max: 70, grade: "Gem Mint 9.5", tier: "premium" },
+      { max: 80, grade: "Mint 9", tier: "premium" },
+      { max: 90, grade: "NM-MT+ 8.5", tier: "mid" },
+      { max: Infinity, grade: "Below 8.5", tier: "below" },
+    ],
+  },
+  SGC: {
+    front: [
+      { max: 50, grade: "Pristine 10", tier: "top" },
+      { max: 60, grade: "Mint 9", tier: "premium" },
+      { max: 65, grade: "NM-MT 8", tier: "mid" },
+      { max: 70, grade: "NM 7", tier: "low" },
+      { max: Infinity, grade: "Below 7", tier: "below" },
+    ],
+    back: [
+      { max: 55, grade: "Pristine 10", tier: "top" },
+      { max: 60, grade: "Mint 9", tier: "premium" },
+      { max: 65, grade: "NM-MT 8", tier: "mid" },
+      { max: 70, grade: "NM 7", tier: "low" },
+      { max: Infinity, grade: "Below 7", tier: "below" },
+    ],
+  },
+};
+
+/** Maps the worst-side centering ratio to PSA, BGS, and SGC thresholds for the selected side. */
+export function gradeByCompany(
+  ratios: CenteringRatios,
+  side: CardSide,
+): CompanyGradeEstimate[] {
+  const worst = Math.max(ratios.left, ratios.right, ratios.top, ratios.bottom);
+  return COMPANY_META.map((company) => {
+    const rule = COMPANY_RULES[company.id][side].find((item) => worst <= item.max);
+    if (!rule) throw new Error(`Missing grading rule for ${company.id}`);
+    return {
+      ...company,
+      grade: rule.grade,
+      tier: rule.tier,
+    };
+  });
+}
+
 /** Self-contained SVG mock card; outer and inner rectangles align with DEFAULT_GUIDES. */
 export function createSampleCardDataUrl(): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 880">
