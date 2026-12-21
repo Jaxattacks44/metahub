@@ -41,7 +41,7 @@ export type LessonTarget =
   | "hand-supporter"
   | "hand-raichu";
 
-export type EnergyType = "lightning" | "fire" | "water" | "psychic" | "colorless";
+export type EnergyType = "lightning" | "fire" | "water" | "psychic" | "fighting" | "colorless";
 export type CardKind = "energy" | "basic" | "supporter" | "evolution";
 
 export type EnergyCost = {
@@ -303,12 +303,12 @@ export function isLessonStatus(value: unknown): value is LessonStatus {
 }
 
 export function getLesson(id: LessonId): LessonDefinition {
-  return LESSONS.find((lesson) => lesson.id === id) ?? LESSONS[0];
+  return LESSONS.find((lesson) => lesson.id === id) ?? LESSONS[0]!;
 }
 
 export function getNextLessonId(id: LessonId): LessonId | null {
   const index = LESSONS.findIndex((lesson) => lesson.id === id);
-  return index >= 0 && index < LESSONS.length - 1 ? LESSONS[index + 1].id : null;
+  return index >= 0 && index < LESSONS.length - 1 ? (LESSONS[index + 1]?.id ?? null) : null;
 }
 
 export function emptyLessonsProgress(): LessonsProgress {
@@ -329,7 +329,7 @@ export function parseLessonsProgress(raw: string | null): LessonsProgress {
     for (const lesson of LESSONS) {
       const entry = (parsed as Record<string, unknown>)[lesson.id];
       if (!entry || typeof entry !== "object") continue;
-      const status = (entry as Record<string, unknown>).status;
+      const status = (entry as Record<string, unknown>)["status"];
       if (isLessonStatus(status)) progress[lesson.id] = { status };
     }
   } catch {
@@ -519,7 +519,8 @@ export function evaluateLessonAction(
   target: string,
 ): LessonActionResult {
   const lesson = getLesson(lessonId);
-  if (stepIndex < 0 || stepIndex >= lesson.steps.length) {
+  const step = lesson.steps[stepIndex];
+  if (!step) {
     return {
       correct: false,
       board,
@@ -529,7 +530,6 @@ export function evaluateLessonAction(
     };
   }
 
-  const step = lesson.steps[stepIndex];
   if (target !== step.target) {
     return {
       correct: false,

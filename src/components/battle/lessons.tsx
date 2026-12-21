@@ -82,6 +82,13 @@ const TYPE_STYLES: Record<EnergyType, TypeStyle> = {
     gradient: "from-fuchsia-400/15 via-card/80 to-background/75",
     icon: Sparkles,
   },
+  fighting: {
+    label: "Fighting",
+    border: "border-amber-500/45",
+    chip: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+    gradient: "from-amber-500/15 via-card/80 to-background/75",
+    icon: Swords,
+  },
   colorless: {
     label: "Colorless",
     border: "border-slate-400/40",
@@ -363,7 +370,7 @@ function LessonWalkthrough({
   onNext: (id: LessonId) => void;
 }) {
   const completed = stepIndex >= lesson.steps.length;
-  const currentStep = completed ? null : lesson.steps[stepIndex];
+  const currentStep = completed ? null : (lesson.steps[stepIndex] ?? null);
 
   return (
     <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(315px,0.85fr)] lg:items-start">
