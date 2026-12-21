@@ -99,21 +99,21 @@ describe("centering measurements", () => {
   });
 
   it("maps front centering thresholds for PSA, BGS, and SGC", () => {
-    expectThresholds("psa", "front", [
+    expectThresholds("PSA", "front", [
       [55, "Gem Mint 10"],
       [60, "Mint 9"],
       [65, "NM-MT 8"],
       [70, "NM 7"],
       [71, "Below 7"],
     ]);
-    expectThresholds("bgs", "front", [
+    expectThresholds("BGS", "front", [
       [50, "Black Label 10"],
       [55, "Gem Mint 9.5"],
       [60, "Mint 9"],
       [65, "NM-MT+ 8.5"],
       [66, "Below 8.5"],
     ]);
-    expectThresholds("sgc", "front", [
+    expectThresholds("SGC", "front", [
       [50, "Pristine 10"],
       [60, "Mint 9"],
       [65, "NM-MT 8"],
@@ -123,19 +123,19 @@ describe("centering measurements", () => {
   });
 
   it("maps back centering thresholds for PSA, BGS, and SGC", () => {
-    expectThresholds("psa", "back", [
+    expectThresholds("PSA", "back", [
       [75, "Gem Mint 10"],
       [90, "Mint 9 / NM-MT 8"],
       [91, "Below 8"],
     ]);
-    expectThresholds("bgs", "back", [
+    expectThresholds("BGS", "back", [
       [55, "Black Label 10"],
       [70, "Gem Mint 9.5"],
       [80, "Mint 9"],
       [90, "NM-MT+ 8.5"],
       [91, "Below 8.5"],
     ]);
-    expectThresholds("sgc", "back", [
+    expectThresholds("SGC", "back", [
       [55, "Pristine 10"],
       [60, "Mint 9"],
       [65, "NM-MT 8"],
