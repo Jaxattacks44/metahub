@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Camera, ImageUp, Loader2, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -24,6 +24,7 @@ import {
   type Condition,
   type Finish,
 } from "@/lib/collection";
+import { scanCardName, type ScanProgress } from "@/lib/card-scan";
 import { cardImageUrl, searchCards, type CardResult } from "@/lib/tcgdex";
 
 const description = "Search real Pokémon cards and add them to your MetaHub collection.";
@@ -49,44 +50,95 @@ function AddToCollectionPage() {
   const { q } = Route.useSearch();
   const query = (q ?? "").trim();
   const navigate = Route.useNavigate();
-  const [text, setText] = useState(query);
-  const [selected, setSelected] = useState<CardResult | null>(null);
 
-  // Keep the search in the address bar shortly after the user stops typing.
-  useEffect(() => {
-    const next = text.trim();
-    if (next === query) return;
-    const timer = setTimeout(() => {
-      void navigate({ to: ".", search: next ? { q: next } : {}, replace: true });
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [text, query, navigate]);
 
   return (
     <CollectionPage
       title="Add to Collection"
       subtitle="Search for a Pokémon card, then pick it to save your copies."
     >
-      <form
-        role="search"
-        className="relative mt-6 max-w-xl"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const next = text.trim();
-          void navigate({ to: ".", search: next ? { q: next } : {}, replace: true });
-        }}
-      >
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-primary" />
-        <input
-          type="search"
-          aria-label="Search cards by name"
-          placeholder="Search cards, e.g. Charizard"
-          autoComplete="off"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          className="h-12 w-full rounded-full border border-border bg-card/60 pr-4 pl-11 text-base text-foreground backdrop-blur-md transition-colors placeholder:text-muted-foreground focus-visible:border-primary/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40"
-        />
-      </form>
+      <div className="mt-6 max-w-2xl">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <form
+            role="search"
+            className="relative min-w-0 flex-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const next = text.trim();
+              void navigate({ to: ".", search: next ? { q: next } : {}, replace: true });
+            }}
+          >
+            <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-primary" />
+            <input
+              type="search"
+              aria-label="Search cards by name"
+              placeholder="Search cards, e.g. Charizard"
+              autoComplete="off"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              className="h-12 w-full rounded-full border border-border bg-card/60 pr-24 pl-11 text-base text-foreground backdrop-blur-md transition-colors placeholder:text-muted-foreground focus-visible:border-primary/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40"
+            />
+            <Button
+              type="submit"
+              data-testid="search-cards-button"
+              className="absolute top-1/2 right-1.5 h-9 -translate-y-1/2 rounded-full px-3 text-xs"
+            >
+              Search
+            </Button>
+          </form>
+
+          <div className="flex items-center gap-2 sm:shrink-0">
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              aria-label="Take a photo of a card to scan"
+              data-testid="scan-camera-input"
+              tabIndex={-1}
+              onChange={handleFileInput}
+            />
+            <input
+              ref={uploadInputRef}
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              aria-label="Upload a card photo to scan"
+              data-testid="scan-upload-input"
+              tabIndex={-1}
+              onChange={handleFileInput}
+            />
+            <Button
+              type="button"
+              data-testid="scan-card-button"
+              className="h-12 flex-1 rounded-full px-5 text-base shadow-glow-sm sm:flex-none"
+              onClick={() => cameraInputRef.current?.click()}
+              disabled={scan.kind === "scanning"}
+            >
+              {scan.kind === "scanning" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Camera className="size-4" />
+              )}
+              {scan.kind === "scanning" ? "Scanning..." : "Scan Card"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="upload-card-button"
+              className="h-12 rounded-full px-4"
+              onClick={() => uploadInputRef.current?.click()}
+              disabled={scan.kind === "scanning"}
+            >
+              <ImageUp className="size-4" />
+              Upload
+            </Button>
+          </div>
+        </div>
+
+        {scan.kind !== "idle" && <ScanStatus state={scan} />}
+      </div>
 
       <div className="mt-6 flex-1">
         {query.length < MIN_QUERY ? (
@@ -106,6 +158,86 @@ function AddToCollectionPage() {
         )}
       </Dialog>
     </CollectionPage>
+  );
+}
+
+type ScanState =
+  | { kind: "idle" }
+  | { kind: "scanning"; progress: number; status: string }
+  | { kind: "done"; name: string; sure: boolean }
+  | { kind: "error"; message: string };
+
+function ScanStatus({ state }: { state: Exclude<ScanState, { kind: "idle" }> }) {
+  if (state.kind === "scanning") {
+    return (
+      <div
+        className="mt-4 rounded-2xl border border-primary/25 bg-card/50 p-4 backdrop-blur-md"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <span className="flex items-center gap-2 font-medium text-foreground">
+            <Loader2 className="size-4 shrink-0 animate-spin text-primary" />
+            {state.status}
+          </span>
+          <span className="text-xs tabular-nums text-muted-foreground">{state.progress}%</span>
+        </div>
+        <div
+          className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
+          role="progressbar"
+          aria-label="Card scan progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={state.progress}
+        >
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-300"
+            style={{ width: `${Math.max(4, state.progress)}%` }}
+          />
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Focusing on the card's top name strip for a faster read.
+        </p>
+      </div>
+    );
+  }
+
+  if (state.kind === "done") {
+    return (
+      <div
+        className="mt-4 rounded-2xl border border-primary/25 bg-card/50 p-4 backdrop-blur-md"
+        role="status"
+        aria-live="polite"
+      >
+        <p className="text-sm text-foreground">
+          {state.sure ? (
+            <>
+              Detected <strong className="font-semibold text-primary">{state.name}</strong> —
+              showing matching cards below.
+            </>
+          ) : (
+            <>
+              Best guess: <strong className="font-semibold text-primary">{state.name}</strong>.
+              Check the name above, edit it if needed, then press Search.
+            </>
+          )}
+        </p>
+        {state.sure && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Not quite right? Edit the name above and press Search.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="mt-4 rounded-2xl border border-dashed border-border bg-card/40 p-4"
+      role="alert"
+    >
+      <p className="text-sm text-muted-foreground">{state.message}</p>
+    </div>
   );
 }
 
