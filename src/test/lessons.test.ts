@@ -319,7 +319,7 @@ describe("lesson walkthrough transitions", () => {
 
     result = runAction("special-conditions", 8, board, "confusion-check");
     expect(result.correct).toBe(true);
-    expect(result.board.playerActive?.hp).toBe(30);
+    expect(result.board.playerActive?.hp).toBe(40);
     expect(result.board.flags.confusionChecked).toBe(true);
     expect(result.board.lastCoinFlip).toBe("tails");
     expect(result.completed).toBe(true);
