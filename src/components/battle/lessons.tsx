@@ -43,6 +43,7 @@ import {
   type LessonStatus,
   type LessonStep,
   type LessonsProgress,
+  type SpecialCondition,
 } from "@/lib/lessons";
 
 type TypeStyle = {
@@ -116,6 +117,37 @@ const STATUS_STYLES: Record<
     badge: "border-emerald-400/40 bg-emerald-400/10 text-emerald-300",
     icon: Check,
     action: "Review lesson",
+  },
+};
+
+const CONDITION_STYLES: Record<
+  SpecialCondition,
+  { label: string; chip: string; glow: string }
+> = {
+  poison: {
+    label: "Poison",
+    chip: "border-fuchsia-400/55 bg-fuchsia-500/15 text-fuchsia-200",
+    glow: "shadow-[0_0_14px_-2px_rgb(232_121_249)]",
+  },
+  burn: {
+    label: "Burn",
+    chip: "border-orange-400/55 bg-orange-500/15 text-orange-200",
+    glow: "shadow-[0_0_14px_-2px_rgb(251_146_60)]",
+  },
+  sleep: {
+    label: "Asleep",
+    chip: "border-sky-400/55 bg-sky-500/15 text-sky-200",
+    glow: "shadow-[0_0_14px_-2px_rgb(56_189_248)]",
+  },
+  paralyzed: {
+    label: "Paralyzed",
+    chip: "border-yellow-400/60 bg-yellow-500/15 text-yellow-200",
+    glow: "shadow-[0_0_14px_-2px_rgb(250_204_21)]",
+  },
+  confused: {
+    label: "Confused",
+    chip: "border-violet-400/55 bg-violet-500/15 text-violet-200",
+    glow: "shadow-[0_0_14px_-2px_rgb(167_139_250)]",
   },
 };
 
@@ -433,7 +465,14 @@ function Playmat({
               Prize Cards: {board.prizes.opponent}
             </span>
           </div>
-          <span className="text-[10px] text-muted-foreground">Active + Bench</span>
+          <span className="inline-flex flex-wrap items-center justify-end gap-1.5 text-[10px] text-muted-foreground">
+            {board.lastCoinFlip && (
+              <span className="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-semibold text-primary">
+                Last flip: {board.lastCoinFlip === "heads" ? "HEADS" : "TAILS"}
+              </span>
+            )}
+            <span>Active + Bench</span>
+          </span>
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-start gap-2.5">
@@ -478,8 +517,15 @@ function Playmat({
           <span className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">
             You
           </span>
-          <span className="text-[10px] text-muted-foreground">
-            Prizes: {board.prizes.player} · Deck: {board.deckCount}
+          <span className="inline-flex flex-wrap items-center justify-end gap-2 text-[10px] text-muted-foreground">
+            {board.stadium && (
+              <span className="rounded-full border border-primary/45 bg-primary/10 px-2 py-0.5 font-semibold text-primary">
+                Stadium: {board.stadium}
+              </span>
+            )}
+            <span>
+              Prizes: {board.prizes.player} · Deck: {board.deckCount}
+            </span>
           </span>
         </div>
 
