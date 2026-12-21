@@ -996,6 +996,396 @@ export function evaluateLessonAction(
     return successResult(next, stepIndex, completed, step.success);
   }
 
+  if (lessonId === "special-conditions") {
+    const opponent = board.opponentActive;
+    if (!opponent) {
+      return {
+        correct: false,
+        board,
+        nextStepIndex: stepIndex,
+        completed: false,
+        message: "There is no opponent Pokémon to check up.",
+      };
+    }
+
+    if (stepIndex === 0 || stepIndex === 2 || stepIndex === 4 || stepIndex === 6) {
+      return successResult(
+        { ...board, flags: { ...board.flags, conditionReviewed: true } },
+        stepIndex,
+        completed,
+        step.success,
+      );
+    }
+
+    if (stepIndex === 1) {
+      const hp = Math.max(0, opponent.hp - 10);
+      const next: BoardState = {
+        ...board,
+        opponentActive: { ...opponent, hp },
+        flags: { ...board.flags, checkupRan: true },
+        lastCoinFlip: null,
+      };
+      return successResult(
+        next,
+        stepIndex,
+        completed,
+        `Poison: +10 damage during Pokémon Checkup — ${opponent.name} is now at ${hp} HP.`,
+      );
+    }
+
+    if (stepIndex === 3) {
+      const hp = Math.max(0, opponent.hp - 20);
+      const next: BoardState = {
+        ...board,
+        opponentActive: {
+          ...opponent,
+          hp,
+          conditions: opponent.conditions?.filter((condition) => condition !== "burn"),
+        },
+        flags: { ...board.flags, checkupRan: true },
+        lastCoinFlip: "heads",
+      };
+      return successResult(
+        next,
+        stepIndex,
+        completed,
+        `Burn: +20 damage — flipped HEADS, Burn is cured! ${opponent.name} is now at ${hp} HP.`,
+      );
+    }
+
+    if (stepIndex === 5) {
+      const next: BoardState = {
+        ...board,
+        flags: { ...board.flags, checkupRan: true },
+        lastCoinFlip: "tails",
+      };
+      return successResult(
+        next,
+        stepIndex,
+        completed,
+        `Sleep: flipped TAILS — ${opponent.name} stays Asleep.`,
+      );
+    }
+
+    if (stepIndex === 7) {
+      const next: BoardState = {
+        ...board,
+        opponentActive: {
+          ...opponent,
+          conditions: opponent.conditions?.filter((condition) => condition !== "paralyzed"),
+        },
+        flags: { ...board.flags, checkupRan: true },
+        lastCoinFlip: null,
+      };
+      return successResult(
+        next,
+        stepIndex,
+        completed,
+        "Paralyzed cleared at the end of its afflicted player's turn.",
+      );
+    }
+
+    if (!board.playerActive) {
+      return {
+        correct: false,
+        board,
+        nextStepIndex: stepIndex,
+        completed: false,
+        message: "There is no Active Pokémon to resolve Confusion.",
+      };
+    }
+    const hp = Math.max(0, board.playerActive.hp - 30);
+    const next: BoardState = {
+      ...board,
+      playerActive: { ...board.playerActive, hp },
+      flags: { ...board.flags, confusionChecked: true },
+      lastCoinFlip: "tails",
+    };
+    return successResult(
+      next,
+      stepIndex,
+      completed,
+      `Confusion: flipped TAILS — ${board.playerActive.name} hit itself for 30 damage and is now at ${hp} HP.`,
+    );
+  }
+
+  if (lessonId === "trainer-sequencing") {
+    if (stepIndex === 0) {
+      const taken = removeCard(board.hand, (card) => card.kind === "item");
+      if (!taken.card) {
+        return {
+          correct: false,
+          board,
+          nextStepIndex: stepIndex,
+          completed: false,
+          message: "Find Ultra Ball, your Item card, in your hand and tap it to play it.",
+        };
+      }
+      const next: BoardState = {
+        ...board,
+        hand: taken.cards,
+        flags: { ...board.flags, itemUsed: true },
+      };
+      return successResult(next, stepIndex, completed, step.success);
+    }
+
+    if (stepIndex === 1) {
+      const taken = removeCard(board.hand, (card) => card.kind === "supporter");
+      if (!taken.card) {
+        return {
+          correct: false,
+          board,
+          nextStepIndex: stepIndex,
+          completed: false,
+          message: "Find Professor's Research, your Supporter card, in your hand and tap it.",
+        };
+      }
+      const next: BoardState = {
+        ...board,
+        hand: taken.cards,
+        flags: { ...board.flags, supporterUsed: true },
+      };
+      return successResult(next, stepIndex, completed, step.success);
+    }
+
+    if (stepIndex === 2) {
+      const taken = removeCard(board.hand, (card) => card.kind === "tool");
+      if (!taken.card || !board.playerActive) {
+        return {
+          correct: false,
+          board,
+          nextStepIndex: stepIndex,
+          completed: false,
+          message: "Find Brave Charm, your Pokémon Tool, in your hand and attach it to Pikachu.",
+        };
+      }
+      const next: BoardState = {
+        ...board,
+        hand: taken.cards,
+        playerActive: { ...board.playerActive, tool: taken.card.name },
+        flags: { ...board.flags, toolAttached: true },
+      };
+      return successResult(
+        next,
+        stepIndex,
+        completed,
+        `Attached ${taken.card.name} to ${board.playerActive.name}!`,
+      );
+    }
+
+    const taken = removeCard(board.hand, (card) => card.kind === "stadium");
+    if (!taken.card) {
+      return {
+        correct: false,
+        board,
+        nextStepIndex: stepIndex,
+        completed: false,
+        message: "Find Artazon, your Stadium card, in your hand and tap it to play it.",
+      };
+    }
+    const next: BoardState = {
+      ...board,
+      hand: taken.cards,
+      stadium: taken.card.name,
+      flags: { ...board.flags, stadiumPlayed: true },
+    };
+    return successResult(
+      next,
+      stepIndex,
+      completed,
+      `${taken.card.name} is now in play — only one Stadium can stay active at a time.`,
+    );
+  }
+
+  if (lessonId === "prize-race") {
+    if (stepIndex === 0) {
+      return successResult(
+        { ...board, flags: { ...board.flags, weaknessChecked: true } },
+        stepIndex,
+        completed,
+        step.success,
+      );
+    }
+
+    if (stepIndex === 1) {
+      if (!board.playerActive || !board.opponentActive) {
+        return {
+          correct: false,
+          board,
+          nextStepIndex: stepIndex,
+          completed: false,
+          message: "Both Active Pokémon need to be in play to attack.",
+        };
+      }
+      const { damage, multiplier, weak } = calculateDamage(
+        board.playerActive,
+        board.opponentActive,
+      );
+      const remaining = Math.max(0, board.opponentActive.hp - damage);
+      const prizeValue = board.opponentActive.prizeValue ?? 1;
+      const next: BoardState = {
+        ...board,
+        opponentActive: { ...board.opponentActive, hp: remaining },
+        flags: { ...board.flags, attackUsed: true },
+      };
+      const message =
+        remaining === 0
+          ? `${board.playerActive.attack.name} dealt ${board.playerActive.attack.damage}${weak ? ` × ${multiplier} Weakness` : ""} = ${damage} damage — ${board.opponentActive.name} is Knocked Out and gives up ${prizeValue} Prize Cards!`
+          : `${board.playerActive.attack.name} dealt ${damage} damage — ${board.opponentActive.name} has ${remaining} HP left.`;
+      return successResult(next, stepIndex, completed, message);
+    }
+
+    const reward = board.opponentActive?.prizeValue ?? 1;
+    const prizes = Math.max(0, board.prizes.player - reward);
+    const next: BoardState = {
+      ...board,
+      prizes: { ...board.prizes, player: prizes },
+      flags: { ...board.flags, prizeTaken: true, matchClosed: prizes === 0 },
+    };
+    return successResult(
+      next,
+      stepIndex,
+      completed,
+      prizes === 0
+        ? `Took ${reward} Prize Cards — your Prize stack is empty. Match won!`
+        : `Took ${reward} Prize Cards — ${prizes} left to win.`,
+    );
+  }
+
+  if (lessonId === "bench-setup") {
+    if (stepIndex === 0) {
+      const taken = removeCard(board.hand, (card) => card.kind === "basic" && card.id === "tynamo");
+      if (!taken.card) {
+        return {
+          correct: false,
+          board,
+          nextStepIndex: stepIndex,
+          completed: false,
+          message: "Find Tynamo in your hand and tap it to place it on your Bench.",
+        };
+      }
+      const benchIndex = board.playerBench.findIndex((slot) => slot === null);
+      if (benchIndex < 0) {
+        return {
+          correct: false,
+          board,
+          nextStepIndex: stepIndex,
+          completed: false,
+          message: "Your Bench is full. Free a Bench slot before placing Tynamo.",
+        };
+      }
+      const playerBench = board.playerBench.map((slot, index) =>
+        index === benchIndex ? makeTynamo() : slot,
+      );
+      const next: BoardState = {
+        ...board,
+        hand: taken.cards,
+        playerBench,
+        flags: { ...board.flags, basicBenched: true },
+      };
+      return successResult(
+        next,
+        stepIndex,
+        completed,
+        "Tynamo is on your Bench as a backup attacker.",
+      );
+    }
+
+    if (stepIndex === 1) {
+      const taken = removeCard(board.hand, (card) => card.kind === "energy");
+      const benchIndex = board.playerBench.findIndex((slot) => slot?.id === "tynamo");
+      if (!taken.card || benchIndex < 0) {
+        return {
+          correct: false,
+          board,
+          nextStepIndex: stepIndex,
+          completed: false,
+          message: "Tynamo and an Energy card must be ready before you can power up your Bench.",
+        };
+      }
+      const energy = taken.card.type ?? "lightning";
+      const playerBench = board.playerBench.map((slot, index) =>
+        index === benchIndex && slot ? { ...slot, energy: [...slot.energy, energy] } : slot,
+      );
+      const next: BoardState = {
+        ...board,
+        hand: taken.cards,
+        playerBench,
+        flags: { ...board.flags, energyAttached: true },
+      };
+      return successResult(
+        next,
+        stepIndex,
+        completed,
+        `${taken.card.name} attached to Tynamo on your Bench.`,
+      );
+    }
+
+    if (stepIndex === 2) {
+      if (!board.playerActive || !board.opponentActive) {
+        return {
+          correct: false,
+          board,
+          nextStepIndex: stepIndex,
+          completed: false,
+          message: "Both Active Pokémon need to be in play for this attack.",
+        };
+      }
+      const damage = board.opponentActive.attack.damage;
+      const hp = Math.max(0, board.playerActive.hp - damage);
+      const next: BoardState = {
+        ...board,
+        playerActive: { ...board.playerActive, hp },
+        flags: { ...board.flags, activeKnockedOut: hp === 0 },
+      };
+      const message =
+        hp === 0
+          ? `${board.opponentActive.name} used ${board.opponentActive.attack.name} for ${damage} damage — ${board.playerActive.name} is Knocked Out!`
+          : `${board.opponentActive.name}'s attack left ${board.playerActive.name} at ${hp} HP.`;
+      return successResult(next, stepIndex, completed, message);
+    }
+
+    if (!board.playerActive) {
+      return {
+        correct: false,
+        board,
+        nextStepIndex: stepIndex,
+        completed: false,
+        message: "There is no Active Pokémon to replace.",
+      };
+    }
+    const benchIndex = board.playerBench.findIndex((slot) => slot?.id === "tynamo");
+    if (benchIndex < 0) {
+      return {
+        correct: false,
+        board,
+        nextStepIndex: stepIndex,
+        completed: false,
+        message: "Tynamo isn't on your Bench anymore.",
+      };
+    }
+    const incoming = board.playerBench[benchIndex];
+    if (!incoming || incoming.energy.length === 0) {
+      return {
+        correct: false,
+        board,
+        nextStepIndex: stepIndex,
+        completed: false,
+        message: "Tynamo needs Energy before it can take over as your backup attacker.",
+      };
+    }
+    const playerBench = board.playerBench.map((slot, index) =>
+      index === benchIndex ? null : slot,
+    );
+    const next: BoardState = {
+      ...board,
+      playerActive: incoming,
+      playerBench,
+      flags: { ...board.flags, backupPromoted: true },
+    };
+    return successResult(next, stepIndex, completed, step.success);
+  }
+
   // evolving-retreating
   if (stepIndex === 0) {
     if (!board.playerActive) {
