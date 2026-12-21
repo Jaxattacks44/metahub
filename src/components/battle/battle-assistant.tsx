@@ -1,4 +1,7 @@
 import {
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
   BookOpen,
   Check,
   CircleDot,
@@ -11,6 +14,7 @@ import {
   Plus,
   RotateCcw,
   Shuffle,
+  SkipForward,
   Sparkles,
   Swords,
   Trophy,
@@ -39,6 +43,7 @@ import {
   FLIP_HISTORY_LIMIT,
   MAX_HP,
   adjustDamage,
+  advanceTurn,
   changeTurn,
   clearConditions,
   createMatchState,
@@ -96,6 +101,10 @@ const HP_MODE_OPTIONS: { value: HpMode; label: string }[] = [
 
 const QUICK_DAMAGE = [10, 30, 50, -10, -50] as const;
 const COIN_FLIP_MS = 650;
+const TURN_FLASH_MS = 680;
+const TURN_BANNER_MS = 640;
+const CHECKUP_TOAST_MS = 3200;
+const NO_CHECKUP_MESSAGE = "Checkup: no active Special Conditions.";
 
 function MaxHpField({
   value,
@@ -198,16 +207,37 @@ function PrizeTracker({
 }
 
 export function BattleAssistant() {
-  const { match, update } = useBattleAssistant();
+  const { match, update, updateWithResult } = useBattleAssistant();
   const state = match ?? DEFAULT_MATCH_STATE;
 
   const [flipping, setFlipping] = useState(false);
+  const [turnPulse, setTurnPulse] = useState<{ key: number; side: TurnSide } | null>(null);
+  const [turnBanner, setTurnBanner] = useState<{ key: number; side: TurnSide } | null>(null);
+  const [checkupToast, setCheckupToast] = useState<{ key: number; messages: string[] } | null>(
+    null,
+  );
+  const [checkupLog, setCheckupLog] = useState<{
+    key: number;
+    turn: number;
+    messages: string[];
+  } | null>(null);
   const flipTimerRef = useRef<number | null>(null);
+  const turnPulseTimerRef = useRef<number | null>(null);
+  const turnBannerTimerRef = useRef<number | null>(null);
+  const checkupToastTimerRef = useRef<number | null>(null);
+  const animationKeyRef = useRef(0);
 
   useEffect(() => {
     return () => {
-      if (flipTimerRef.current !== null) {
-        window.clearTimeout(flipTimerRef.current);
+      for (const timerRef of [
+        flipTimerRef,
+        turnPulseTimerRef,
+        turnBannerTimerRef,
+        checkupToastTimerRef,
+      ]) {
+        if (timerRef.current !== null) {
+          window.clearTimeout(timerRef.current);
+        }
       }
     };
   }, []);
@@ -247,6 +277,66 @@ export function BattleAssistant() {
     }, COIN_FLIP_MS);
   };
 
+  const clearTurnFeedbackTimers = () => {
+    if (turnPulseTimerRef.current !== null) {
+      window.clearTimeout(turnPulseTimerRef.current);
+      turnPulseTimerRef.current = null;
+    }
+    if (turnBannerTimerRef.current !== null) {
+      window.clearTimeout(turnBannerTimerRef.current);
+      turnBannerTimerRef.current = null;
+    }
+    if (checkupToastTimerRef.current !== null) {
+      window.clearTimeout(checkupToastTimerRef.current);
+      checkupToastTimerRef.current = null;
+    }
+  };
+
+  const handleAdvanceTurn = () => {
+    const outcome = updateWithResult((current) => {
+      const result = advanceTurn(current, Math.random);
+      return { state: result.state, result };
+    });
+    const key = animationKeyRef.current + 1;
+    animationKeyRef.current = key;
+    const messages = outcome.messages.length > 0 ? outcome.messages : [NO_CHECKUP_MESSAGE];
+
+    clearTurnFeedbackTimers();
+    setTurnPulse({ key, side: outcome.toSide });
+    setTurnBanner({ key, side: outcome.toSide });
+    setCheckupToast({ key, messages });
+    setCheckupLog({ key, turn: outcome.state.turn, messages });
+
+    turnPulseTimerRef.current = window.setTimeout(() => {
+      setTurnPulse(null);
+      turnPulseTimerRef.current = null;
+    }, TURN_FLASH_MS);
+
+    turnBannerTimerRef.current = window.setTimeout(() => {
+      setTurnBanner(null);
+      turnBannerTimerRef.current = null;
+    }, TURN_BANNER_MS);
+
+    checkupToastTimerRef.current = window.setTimeout(() => {
+      setCheckupToast(null);
+      checkupToastTimerRef.current = null;
+    }, CHECKUP_TOAST_MS);
+  };
+
+  const handleNewMatch = () => {
+    change(() => createMatchState());
+    if (flipTimerRef.current !== null) {
+      window.clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
+      setFlipping(false);
+    }
+    clearTurnFeedbackTimers();
+    setTurnPulse(null);
+    setTurnBanner(null);
+    setCheckupToast(null);
+    setCheckupLog(null);
+  };
+
   const handleTogglePrize = (owner: PrizeOwner, index: number) => {
     change((current) => togglePrize(current, owner, index));
   };
@@ -271,13 +361,13 @@ export function BattleAssistant() {
               <AlertDialogTitle>Start a new match?</AlertDialogTitle>
               <AlertDialogDescription>
                 This clears HP, damage, conditions, the turn counter, once-per-turn actions, coin
-                flip history, and all prize cards for both players.
+                flip history, checkup log, and all prize cards for both players.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction
-                onClick={() => change(() => createMatchState())}
+                onClick={handleNewMatch}
                 className="bg-destructive text-white hover:bg-destructive/90"
               >
                 Reset Match
@@ -463,6 +553,37 @@ export function BattleAssistant() {
           <p className="mt-4 text-xs text-muted-foreground">
             Active conditions glow in their own color for a quick tabletop read.
           </p>
+
+          {checkupLog && (
+            <div
+              data-testid="checkup-log"
+              className="mt-4 rounded-xl border border-primary/25 bg-background/40 p-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-2 text-xs font-medium tracking-[0.16em] text-primary uppercase">
+                  <HeartPulse className="size-3.5" aria-hidden="true" />
+                  Checkup log
+                </p>
+                <span className="text-[11px] text-muted-foreground tabular-nums">
+                  Turn {checkupLog.turn}
+                </span>
+              </div>
+              <ul className="mt-2 space-y-1.5">
+                {checkupLog.messages.map((message, index) => (
+                  <li
+                    key={`${checkupLog.key}-${index}`}
+                    className="flex items-start gap-2 text-xs text-foreground/85"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary shadow-glow-sm"
+                    />
+                    <span>{message}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
 
         <section className={panelClass} aria-labelledby="turn-heading">
@@ -488,52 +609,123 @@ export function BattleAssistant() {
               <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
                 Turn
               </p>
-              <p className="mt-0.5 text-3xl leading-none font-semibold text-foreground tabular-nums">
+              <p
+                data-testid="turn-value"
+                className="mt-0.5 text-3xl leading-none font-semibold text-foreground tabular-nums"
+              >
                 {state.turn}
               </p>
             </div>
             <button
               type="button"
               aria-label="Next turn"
-              onClick={() => change((current) => changeTurn(current, 1))}
+              title="End turn, run Pokémon Checkup, and switch sides"
+              onClick={handleAdvanceTurn}
               className="grid size-11 shrink-0 place-items-center rounded-full border border-primary/45 bg-primary/10 text-primary transition hover:border-primary/75 hover:bg-primary/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Plus className="size-4" aria-hidden="true" />
             </button>
           </div>
 
-          <div
-            role="group"
-            aria-label="Whose turn is it"
-            className="mt-3 grid grid-cols-2 gap-2"
+          <button
+            type="button"
+            onClick={handleAdvanceTurn}
+            className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-glow-sm transition hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {(
-              [
-                { value: "you", label: "Your Turn", Icon: User },
-                { value: "opponent", label: "Opponent's Turn", Icon: Users },
-              ] as { value: TurnSide; label: string; Icon: typeof User }[]
-            ).map(({ value, label, Icon }) => {
-              const active = state.turnSide === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => change((current) => setTurnSide(current, value))}
-                  className={cn(
-                    "flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                    active
-                      ? value === "you"
-                        ? "border-primary/70 bg-primary/15 text-primary shadow-glow-sm"
-                        : "border-amber-300/70 bg-amber-400/15 text-amber-200 shadow-[0_0_14px_-4px_rgba(251,191,36,0.75)]"
-                      : "border-border bg-card/40 text-muted-foreground hover:border-primary/40 hover:text-foreground",
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden="true" />
-                  {label}
-                </button>
-              );
-            })}
+            <SkipForward className="size-4" aria-hidden="true" />
+            End Turn
+            <span className="text-[11px] font-medium opacity-80">Checkup + switch</span>
+          </button>
+
+          <div className="mt-3 flex min-h-8 items-center justify-center">
+            {turnBanner ? (
+              <span
+                key={turnBanner.key}
+                role="status"
+                data-testid="turn-banner"
+                className={cn(
+                  "ba-turn-banner inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
+                  turnBanner.side === "you"
+                    ? "border-primary/60 bg-primary/10 text-primary shadow-glow-sm"
+                    : "border-amber-300/60 bg-amber-400/10 text-amber-200 shadow-[0_0_14px_-4px_rgba(251,191,36,0.75)]",
+                )}
+              >
+                {turnBanner.side === "you" ? (
+                  <>
+                    Your Turn
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </>
+                ) : (
+                  <>
+                    <ArrowLeft className="size-3.5" aria-hidden="true" />
+                    Opponent&apos;s Turn
+                  </>
+                )}
+              </span>
+            ) : (
+              <span className="text-center text-[11px] text-muted-foreground">
+                End Turn switches sides, clears actions &amp; runs Pokémon Checkup.
+              </span>
+            )}
+          </div>
+
+          <div className="relative mt-3">
+            <div
+              role="group"
+              aria-label="Whose turn is it"
+              className="grid grid-cols-2 gap-4"
+            >
+              {(
+                [
+                  { value: "you", label: "Your Turn", Icon: User },
+                  { value: "opponent", label: "Opponent's Turn", Icon: Users },
+                ] as { value: TurnSide; label: string; Icon: typeof User }[]
+              ).map(({ value, label, Icon }) => {
+                const active = state.turnSide === value;
+                const pulsing = turnPulse?.side === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => change((current) => setTurnSide(current, value))}
+                    className={cn(
+                      "relative flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-medium transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:gap-2 sm:px-3 sm:text-sm",
+                      active
+                        ? value === "you"
+                          ? "border-primary/70 bg-primary/15 text-primary shadow-glow-sm"
+                          : "border-amber-300/70 bg-amber-400/15 text-amber-200 shadow-[0_0_14px_-4px_rgba(251,191,36,0.75)]"
+                        : "border-border bg-card/40 text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                    )}
+                  >
+                    {pulsing && turnPulse && (
+                      <span
+                        key={turnPulse.key}
+                        aria-hidden="true"
+                        data-testid={`turn-pulse-${value}`}
+                        className="ba-turn-flash pointer-events-none absolute inset-0 rounded-xl"
+                      />
+                    )}
+                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pointer-events-none absolute inset-0 grid place-items-center">
+              <span
+                key={turnPulse?.key ?? "idle"}
+                aria-hidden="true"
+                data-testid="turn-arrow"
+                className={cn(
+                  "grid size-8 place-items-center rounded-full border border-primary/65 bg-background text-primary shadow-glow-sm",
+                  turnPulse && "ba-turn-arrow",
+                )}
+              >
+                <ArrowLeftRight className="size-4" />
+              </span>
+            </div>
           </div>
 
           <div className="mt-4">
@@ -706,6 +898,34 @@ export function BattleAssistant() {
           </p>
         </section>
       </div>
+
+      {checkupToast && (
+        <div
+          key={checkupToast.key}
+          role="status"
+          data-testid="checkup-toast"
+          className="ba-checkup-in fixed right-4 bottom-4 z-50 w-[min(23rem,calc(100vw-2rem))] rounded-2xl border border-primary/55 bg-card/95 p-4 shadow-glow-sm backdrop-blur-md"
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold text-primary">
+            <Sparkles className="size-4" aria-hidden="true" />
+            Pokémon Checkup
+          </div>
+          <ul className="mt-2 space-y-1.5">
+            {checkupToast.messages.map((message, index) => (
+              <li
+                key={`${checkupToast.key}-${index}`}
+                className="flex items-start gap-2 text-xs leading-relaxed text-foreground/90"
+              >
+                <span
+                  aria-hidden="true"
+                  className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary shadow-glow-sm"
+                />
+                <span>{message}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </BattlePage>
   );
 }

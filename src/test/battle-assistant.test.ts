@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_MATCH_STATE,
   adjustDamage,
+  advanceTurn,
   changeTurn,
   clearConditions,
   createMatchState,
@@ -23,6 +24,11 @@ import {
 
 function sample(overrides: Partial<MatchState> = {}): MatchState {
   return { ...createMatchState(), ...overrides };
+}
+
+function sequenceRandom(values: number[]) {
+  let index = 0;
+  return () => values[index++] ?? 0.5;
 }
 
 describe("battle assistant state", () => {
@@ -109,6 +115,79 @@ describe("battle assistant state", () => {
       state = recordCoinFlip(state, result);
     }
     expect(state.coinHistory).toEqual(["tails", "heads", "tails", "heads", "tails"]);
+  });
+
+  it("advances the turn automatically and applies every checkup effect in order", () => {
+    const result = advanceTurn(
+      sample({
+        damage: 20,
+        conditions: ["poison", "burn", "asleep", "paralyzed"],
+        actions: { supporter: true, energy: true, retreated: true },
+        coinHistory: ["tails"],
+      }),
+      sequenceRandom([0.1, 0.9]),
+    );
+
+    expect(result.fromSide).toBe("you");
+    expect(result.toSide).toBe("opponent");
+    expect(result.state.turn).toBe(2);
+    expect(result.state.turnSide).toBe("opponent");
+    expect(result.state.actions).toEqual({
+      supporter: false,
+      energy: false,
+      retreated: false,
+    });
+    expect(result.state.damage).toBe(50);
+    expect(result.state.conditions).toEqual(["poison", "asleep"]);
+    expect(result.state.coinHistory).toEqual(["tails", "heads", "tails"]);
+    expect(result.messages).toEqual([
+      "Poison: +10 damage",
+      "Burn: +20 damage — flipped HEADS, cured!",
+      "Asleep: flipped TAILS, still Asleep",
+      "Paralyzed cleared",
+    ]);
+  });
+
+  it("keeps Burn active on tails and wakes up on heads during checkup", () => {
+    const result = advanceTurn(
+      sample({
+        turn: 4,
+        turnSide: "opponent",
+        conditions: ["burn", "asleep"],
+      }),
+      sequenceRandom([0.9, 0.1]),
+    );
+
+    expect(result.state.turn).toBe(5);
+    expect(result.state.turnSide).toBe("you");
+    expect(result.state.damage).toBe(20);
+    expect(result.state.conditions).toEqual(["burn"]);
+    expect(result.state.coinHistory).toEqual(["heads", "tails"]);
+    expect(result.messages).toEqual([
+      "Burn: +20 damage — flipped TAILS, still Burned",
+      "Asleep: flipped HEADS, woke up!",
+    ]);
+  });
+
+  it("switches sides and resets actions even when no checkup effects apply", () => {
+    const result = advanceTurn(
+      sample({
+        turn: 4,
+        turnSide: "opponent",
+        actions: { supporter: true, energy: true, retreated: true },
+      }),
+      sequenceRandom([]),
+    );
+
+    expect(result.state.turn).toBe(5);
+    expect(result.state.turnSide).toBe("you");
+    expect(result.state.actions).toEqual({
+      supporter: false,
+      energy: false,
+      retreated: false,
+    });
+    expect(result.state.coinHistory).toEqual([]);
+    expect(result.messages).toEqual([]);
   });
 
   it("toggles each prize slot only at valid indexes", () => {
