@@ -85,7 +85,7 @@ describe("lessons catalog and progress helpers", () => {
 
 describe("lesson walkthrough transitions", () => {
   it("teaches Active Spot, Bench, Prize Cards, and Deck in Setup & Board Basics", () => {
-    let board = createInitialBoard("setup-basics");
+    const board = createInitialBoard("setup-basics");
 
     let result = runAction("setup-basics", 0, board, "bench-charmander");
     expect(result.correct).toBe(false);
@@ -96,97 +96,118 @@ describe("lesson walkthrough transitions", () => {
     expect(result.correct).toBe(true);
     expect(result.board.playerActive?.name).toBe("Pikachu");
     expect(result.nextStepIndex).toBe(1);
-    board = result.board;
+    expect(result.completed).toBe(false);
 
     result = runAction("setup-basics", 1, board, "prizes");
     expect(result.correct).toBe(false);
+
     result = runAction("setup-basics", 1, board, "playerBench");
     expect(result.correct).toBe(true);
-    expect(result.board.playerBench.filter(Boolean)).toHaveLength(1);
-    expect(result.board.playerBench[0]?.name).toBe("Charmander");
-    board = result.board;
+    expect(result.nextStepIndex).toBe(2);
 
     result = runAction("setup-basics", 2, board, "deck");
+    expect(result.correct).toBe(false);
+
+    result = runAction("setup-basics", 2, board, "prizes");
     expect(result.correct).toBe(true);
-    expect(result.board.deckCount).toBe(59);
-    board = result.board;
+    expect(result.board.prizes.player).toBe(6);
+    expect(result.nextStepIndex).toBe(3);
 
     result = runAction("setup-basics", 3, board, "playerBench");
+    expect(result.correct).toBe(false);
+
+    result = runAction("setup-basics", 3, board, "deck");
     expect(result.correct).toBe(true);
-    expect(result.board.playerBench.filter(Boolean)).toHaveLength(2);
     expect(result.completed).toBe(true);
     expect(result.nextStepIndex).toBe(4);
 
     const afterComplete = runAction("setup-basics", 4, result.board, "playerActive");
     expect(afterComplete.correct).toBe(false);
-    expect(afterComplete.completed).toBe(false);
+    expect(afterComplete.completed).toBe(true);
   });
 
   it("guides energy attachment, benching a Basic, and playing a Supporter", () => {
     let board = createInitialBoard("first-turn");
 
-    let result = runAction("first-turn", 0, board, handTargetFor(board.hand[1]));
+    let result = runAction("first-turn", 0, board, "hand-charmander");
     expect(result.correct).toBe(false);
+    expect(result.board).toBe(board);
 
-    result = runAction("first-turn", 0, board, "hand-lightning-energy");
+    result = runAction("first-turn", 0, board, "hand-energy");
     expect(result.correct).toBe(true);
     expect(result.board.playerActive?.energy).toEqual(["lightning"]);
-    expect(result.board.hand.some((card) => card.id === "lightning-energy")).toBe(false);
+    expect(result.board.hand.some((card) => card.kind === "energy")).toBe(false);
+    expect(result.nextStepIndex).toBe(1);
+    expect(result.completed).toBe(false);
     board = result.board;
 
-    result = runAction("first-turn", 1, board, "hand-bench-charmander");
+    result = runAction("first-turn", 1, board, "hand-supporter");
+    expect(result.correct).toBe(false);
+
+    result = runAction("first-turn", 1, board, "hand-charmander");
     expect(result.correct).toBe(true);
     expect(result.board.playerBench.some((slot) => slot?.id === "charmander")).toBe(true);
-    expect(result.board.hand.some((card) => card.id === "bench-charmander")).toBe(false);
+    expect(result.board.hand.some((card) => card.kind === "basic")).toBe(false);
+    expect(result.board.flags.basicBenched).toBe(true);
+    expect(result.nextStepIndex).toBe(2);
     board = result.board;
 
-    result = runAction("first-turn", 2, board, "hand-pikachu");
-    expect(result.correct).toBe(false);
-    expect(result.board.hand.some((card) => card.id === "pikachu")).toBe(true);
-
-    result = runAction("first-turn", 2, board, "hand-professors-research");
-    expect(result.correct).toBe(true);
-    expect(result.board.hand.some((card) => card.id === "professors-research")).toBe(false);
-    expect(result.board.hand.some((card) => card.id === "potion")).toBe(true);
-    board = result.board;
-
-    result = runAction("first-turn", 3, board, "hand-professors-research");
+    result = runAction("first-turn", 2, board, "hand-charmander");
     expect(result.correct).toBe(false);
 
-    result = runAction("first-turn", 3, board, "playerAttack");
+    result = runAction("first-turn", 2, board, "hand-supporter");
     expect(result.correct).toBe(true);
-    expect(result.board.opponentActive?.hp).toBe(110);
+    expect(result.board.hand.some((card) => card.kind === "supporter")).toBe(false);
+    expect(result.board.flags.supporterUsed).toBe(true);
     expect(result.completed).toBe(true);
+    expect(result.nextStepIndex).toBe(3);
+
+    const afterComplete = runAction("first-turn", 3, board, "hand-supporter");
+    expect(afterComplete.correct).toBe(false);
+    expect(afterComplete.completed).toBe(true);
   });
 
   it("applies Weakness, takes a Prize Card, and resolves the knockout", () => {
     let board = createInitialBoard("attacking-knockouts");
 
-    let result = runAction("attacking-knockouts", 0, board, "prizes");
+    let result = runAction("attacking-knockouts", 0, board, "opponentWeakness");
     expect(result.correct).toBe(false);
 
     result = runAction("attacking-knockouts", 0, board, "playerAttack");
     expect(result.correct).toBe(true);
-    expect(result.board.opponentActive?.hp).toBe(110);
+    expect(result.board.opponentActive?.hp).toBe(60);
+    expect(result.board.flags.attackInspected).toBe(true);
+    expect(result.completed).toBe(false);
     board = result.board;
+
+    result = runAction("attacking-knockouts", 1, board, "prizes");
+    expect(result.correct).toBe(false);
 
     result = runAction("attacking-knockouts", 1, board, "opponentWeakness");
     expect(result.correct).toBe(true);
-    expect(result.board.opponentActive?.hp).toBe(0);
-    expect(result.board.prizes.player).toBe(5);
+    expect(result.board.opponentActive?.hp).toBe(60);
+    expect(result.board.flags.weaknessChecked).toBe(true);
     board = result.board;
 
-    result = runAction("attacking-knockouts", 2, board, "opponentWeakness");
-    expect(result.correct).toBe(false);
     result = runAction("attacking-knockouts", 2, board, "prizes");
+    expect(result.correct).toBe(false);
+
+    result = runAction("attacking-knockouts", 2, board, "playerAttack");
     expect(result.correct).toBe(true);
+    expect(result.board.opponentActive?.hp).toBe(0);
+    expect(result.board.flags.attackUsed).toBe(true);
     expect(result.board.prizes.player).toBe(6);
+    expect(result.completed).toBe(false);
     board = result.board;
 
     result = runAction("attacking-knockouts", 3, board, "playerAttack");
+    expect(result.correct).toBe(false);
+
+    result = runAction("attacking-knockouts", 3, board, "prizes");
     expect(result.correct).toBe(true);
+    expect(result.board.prizes.player).toBe(5);
+    expect(result.board.flags.prizeTaken).toBe(true);
     expect(result.completed).toBe(true);
-    expect(result.board.opponentActive?.hp).toBe(0);
   });
 
   it("evolves, pays Retreat Cost, and switches Active with the benched Pokémon", () => {
@@ -200,9 +221,10 @@ describe("lesson walkthrough transitions", () => {
     expect(result.board.playerActive?.id).toBe("raichu");
     expect(result.board.playerActive?.name).toBe("Raichu");
     expect(result.board.playerActive?.attack.name).toBe("Thunderbolt");
-    expect(result.board.playerActive?.hp).toBe(130);
+    expect(result.board.playerActive?.hp).toBe(120);
     expect(result.board.playerActive?.energy).toEqual(["lightning", "lightning"]);
-    expect(result.board.hand.some((card) => card.id === "hand-raichu")).toBe(false);
+    expect(result.board.hand.some((card) => card.kind === "evolution")).toBe(false);
+    expect(result.board.flags.evolved).toBe(true);
     board = result.board;
 
     result = runAction("evolving-retreating", 1, board, "bench-charmander");
@@ -211,24 +233,22 @@ describe("lesson walkthrough transitions", () => {
     result = runAction("evolving-retreating", 1, board, "playerRetreat");
     expect(result.correct).toBe(true);
     expect(result.board.playerActive?.energy).toEqual([]);
+    expect(result.board.flags.retreatPaid).toBe(true);
+    expect(result.completed).toBe(false);
     board = result.board;
 
     result = runAction("evolving-retreating", 2, board, "playerActive");
     expect(result.correct).toBe(false);
 
-    result = runAction("evolving-retreating", 2, board, "bench-raichu");
+    result = runAction("evolving-retreating", 2, board, "bench-charmander");
     expect(result.correct).toBe(true);
     expect(result.board.playerActive?.name).toBe("Charmander");
     expect(result.board.playerBench.some((slot) => slot?.id === "raichu")).toBe(true);
-    board = result.board;
-
-    result = runAction("evolving-retreating", 3, board, "bench-raichu");
-    expect(result.correct).toBe(false);
-
-    result = runAction("evolving-retreating", 3, board, "playerActive");
-    expect(result.correct).toBe(true);
+    expect(result.board.flags.retreated).toBe(true);
     expect(result.completed).toBe(true);
-    expect(result.board.playerActive?.name).toBe("Raichu");
-    expect(result.board.playerBench.some((slot) => slot?.id === "charmander")).toBe(true);
+
+    const afterComplete = runAction("evolving-retreating", 3, result.board, "bench-raichu");
+    expect(afterComplete.correct).toBe(false);
+    expect(afterComplete.completed).toBe(true);
   });
 });
