@@ -53,6 +53,7 @@ const secondaryPill =
   "inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border bg-card/50 px-4 text-sm font-medium text-foreground transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 
 type LoadedImage = {
+  id: number;
   url: string;
   name: string;
   isSample: boolean;
@@ -112,13 +113,15 @@ export function CardCenteringTool() {
   const [outerLocked, setOuterLocked] = useState(false);
   const [activeGuide, setActiveGuide] = useState<GuideKey | null>(null);
   const [dragActive, setDragActive] = useState(false);
-  const [hasCalculated, setHasCalculated] = useState(false);
+  const [calculatedImageId, setCalculatedImageId] = useState<number | null>(null);
 
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const nextImageIdRef = useRef(0);
   const dragRef = useRef<DragState | null>(null);
+  const guidesRef = useRef(guides);
 
   const preset = CARD_PRESETS[side];
   const ratios = useMemo(() => centeringRatios(guides), [guides]);
@@ -127,6 +130,7 @@ export function CardCenteringTool() {
     () => Math.max(ratios.left, ratios.right, ratios.top, ratios.bottom),
     [ratios],
   );
+  const isCalculated = image !== null && calculatedImageId === image.id;
 
   useEffect(
     () => () => {
@@ -141,10 +145,16 @@ export function CardCenteringTool() {
     objectUrlRef.current = null;
   }
 
+  function applyGuides(next: GuidePositions) {
+    guidesRef.current = next;
+    setGuides(next);
+  }
+
   function resetPlacement() {
-    setGuides(freshGuides());
+    dragRef.current = null;
+    applyGuides(freshGuides());
     setActiveGuide(null);
-    setHasCalculated(false);
+    setCalculatedImageId(null);
   }
 
   function resetAll() {
@@ -161,13 +171,18 @@ export function CardCenteringTool() {
     clearObjectUrl();
     const url = URL.createObjectURL(file);
     objectUrlRef.current = url;
-    setImage({ url, name: file.name, isSample: false });
+    setImage({ id: ++nextImageIdRef.current, url, name: file.name, isSample: false });
     resetAll();
   }
 
   function loadSampleCard() {
     clearObjectUrl();
-    setImage({ url: createSampleCardDataUrl(), name: "Sample Card", isSample: true });
+    setImage({
+      id: ++nextImageIdRef.current,
+      url: createSampleCardDataUrl(),
+      name: "Sample Card",
+      isSample: true,
+    });
     resetAll();
   }
 
@@ -212,8 +227,11 @@ export function CardCenteringTool() {
     const meta = guideMeta(drag.key);
     const pointer = pointerPercent(event.clientX, event.clientY, meta.axis);
     if (pointer === null) return;
-    setGuides((prev) => clampGuidePosition(prev, drag.key, pointer + drag.offset));
-    setHasCalculated(true);
+    const current = guidesRef.current;
+    const next = clampGuidePosition(current, drag.key, pointer + drag.offset);
+    if (next[drag.key] === current[drag.key]) return;
+    applyGuides(next);
+    if (image) setCalculatedImageId(image.id);
   }
 
   function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
@@ -236,8 +254,11 @@ export function CardCenteringTool() {
       if (delta === 0) return;
       event.preventDefault();
       if (event.shiftKey) delta *= 4;
-      setGuides((prev) => clampGuidePosition(prev, key, prev[key] + delta));
-      setHasCalculated(true);
+      const current = guidesRef.current;
+      const next = clampGuidePosition(current, key, current[key] + delta);
+      if (next[key] === current[key]) return;
+      applyGuides(next);
+      if (image) setCalculatedImageId(image.id);
     };
   }
 
@@ -435,7 +456,7 @@ export function CardCenteringTool() {
                     disabled={!image}
                     onValueChange={(values) => {
                       const nextZoom = values[0] ?? 100;
-                      if (nextZoom !== zoom) setHasCalculated(false);
+                      if (nextZoom !== zoom) setCalculatedImageId(null);
                       setZoom(nextZoom);
                     }}
                   />
@@ -454,7 +475,7 @@ export function CardCenteringTool() {
                     disabled={!image}
                     onValueChange={(values) => {
                       const nextRotation = values[0] ?? 0;
-                      if (nextRotation !== rotation) setHasCalculated(false);
+                      if (nextRotation !== rotation) setCalculatedImageId(null);
                       setRotation(nextRotation);
                     }}
                   />
@@ -589,21 +610,21 @@ export function CardCenteringTool() {
                   Grading estimate
                 </p>
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  Worst side {hasCalculated ? `${worstSide}%` : "—"}
+                  Worst side {isCalculated ? `${worstSide}%` : "—"}
                 </span>
               </div>
               <div
                 className={cn(
                   "mt-3 inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold",
-                  hasCalculated
+                  isCalculated
                     ? "border-primary/45 bg-primary/10 text-primary"
                     : "border-border bg-card/50 text-muted-foreground",
                 )}
               >
                 <Award className="size-4 shrink-0" />
-                <span>{hasCalculated ? "Centering calculated" : "—"}</span>
+                <span>{isCalculated ? "Centering calculated" : "—"}</span>
               </div>
-              {!hasCalculated && (
+              {!isCalculated && (
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                   Align the outer &amp; inner lines to your card&apos;s borders to calculate grade
                 </p>
@@ -611,7 +632,9 @@ export function CardCenteringTool() {
               <button
                 type="button"
                 disabled={!image}
-                onClick={() => setHasCalculated(true)}
+                onClick={() => {
+                  if (image) setCalculatedImageId(image.id);
+                }}
                 className={cn(primaryPill, "mt-3 h-9 px-3.5")}
               >
                 <Award className="size-4" />
@@ -622,7 +645,7 @@ export function CardCenteringTool() {
               </p>
             </div>
 
-            {hasCalculated && (
+            {isCalculated && (
               <div className="mt-5 rounded-2xl border border-border/80 bg-background/45 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
