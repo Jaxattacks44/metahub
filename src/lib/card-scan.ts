@@ -23,6 +23,7 @@ const MAX_CANDIDATE_WORDS = 5;
 
 const CATEGORY_ONLY = new Set([
   "basic",
+  "stage",
   "stage 1",
   "stage 2",
   "stage1",
@@ -70,10 +71,10 @@ function cleanCandidateLine(line: string): string {
     .replace(/[–—−]/g, "-")
     .replace(/\bH\s*\.?\s*P\s*\.?\s*[:.]?\s*[0-9OolISBs]{2,4}\b/gi, " ")
     .replace(/\bHP\s*[0-9OolISBs]{2,4}\b/gi, " ")
+    .replace(/\s*\b(?:stage\s*[12]|basic)\b.*$/i, " ")
+    .replace(/\s*\bevolves\s+from\b.*$/i, " ")
     .replace(/\b\d{1,4}\s*\/\s*\d{1,4}\b/g, " ")
     .replace(/\b\d+(?:[.,]\d+)?\b/g, " ")
-    .replace(/\s+\b(?:stage\s*[12]|basic)\b.*$/i, " ")
-    .replace(/\s*\bevolves\s+from\b.*$/i, " ")
     .replace(/[^\p{L}\p{N}'.\-\s]/gu, " ")
     .replace(/\bH\s*\.?\s*P\s*\.?\b/gi, " ")
     .replace(/\s*H\s*\.?\s*P\s*\.?\s*$/i, " ")
