@@ -667,6 +667,40 @@ function PokemonCard({
   const hpPercent = Math.max(0, Math.min(100, (pokemon.hp / pokemon.maxHp) * 100));
   const isPlayer = side === "player";
 
+  const conditionBadges =
+    pokemon.conditions && pokemon.conditions.length > 0 ? (
+      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+        {pokemon.conditions.map((condition) => {
+          const conditionStyle = CONDITION_STYLES[condition];
+          if (isPlayer) {
+            return (
+              <span
+                key={condition}
+                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[8px] font-semibold tracking-wide uppercase ${conditionStyle.chip} ${conditionStyle.glow}`}
+              >
+                {conditionStyle.label}
+              </span>
+            );
+          }
+          const conditionTarget = `opponent-${condition}`;
+          return (
+            <button
+              key={condition}
+              type="button"
+              data-lesson-target={conditionTarget}
+              onClick={() => onAction(conditionTarget)}
+              aria-label={`${conditionStyle.label} condition on ${pokemon.name}`}
+              className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[8px] font-semibold tracking-wide uppercase transition hover:brightness-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${conditionStyle.chip} ${conditionStyle.glow} ${hintClass(
+                conditionTarget,
+              )}`}
+            >
+              {conditionStyle.label}
+            </button>
+          );
+        })}
+      </div>
+    ) : null;
+
   const header = (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -734,40 +768,6 @@ function PokemonCard({
       </span>
     </div>
   );
-
-  const conditionBadges =
-    pokemon.conditions && pokemon.conditions.length > 0 ? (
-      <div className="mt-1.5 flex flex-wrap items-center gap-1">
-        {pokemon.conditions.map((condition) => {
-          const conditionStyle = CONDITION_STYLES[condition];
-          if (isPlayer) {
-            return (
-              <span
-                key={condition}
-                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[8px] font-semibold tracking-wide uppercase ${conditionStyle.chip} ${conditionStyle.glow}`}
-              >
-                {conditionStyle.label}
-              </span>
-            );
-          }
-          const conditionTarget = `opponent-${condition}`;
-          return (
-            <button
-              key={condition}
-              type="button"
-              data-lesson-target={conditionTarget}
-              onClick={() => onAction(conditionTarget)}
-              aria-label={`${conditionStyle.label} condition on ${pokemon.name}`}
-              className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[8px] font-semibold tracking-wide uppercase transition hover:brightness-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${conditionStyle.chip} ${conditionStyle.glow} ${hintClass(
-                conditionTarget,
-              )}`}
-            >
-              {conditionStyle.label}
-            </button>
-          );
-        })}
-      </div>
-    ) : null;
 
   return (
     <div
