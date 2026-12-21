@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Camera, ImageUp, Loader2, Search } from "lucide-react";
+import { Camera, Hash, ImageUp, Loader2, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -24,12 +24,20 @@ import {
   type Condition,
   type Finish,
 } from "@/lib/collection";
-import { scanCardName, type ScanProgress } from "@/lib/card-scan";
+import { prioritizeCardsByNumber, scanCardName, type ScanProgress } from "@/lib/card-scan";
 import { cardImageUrl, searchCards, type CardResult } from "@/lib/tcgdex";
 
 const description = "Search real Pokémon cards and add them to your MetaHub collection.";
 const PAGE_SIZE = 60;
 const MIN_QUERY = 2;
+
+const CONDITION_HELP: Record<Condition, string> = {
+  NM: "Near Mint (like new)",
+  LP: "Lightly Played (minor edge wear)",
+  MP: "Moderately Played (noticeable wear)",
+  HP: "Heavily Played (heavy wear/creases)",
+  DMG: "Damaged (rips, bends, stains)",
+};
 
 export const Route = createFileRoute("/hub/collection/add-to-collection")({
   validateSearch: z.object({ q: z.coerce.string().optional() }),
@@ -53,6 +61,7 @@ function AddToCollectionPage() {
 
   const [text, setText] = useState(query);
   const [selected, setSelected] = useState<CardResult | null>(null);
+  const [detectedNumber, setDetectedNumber] = useState("");
   const [scan, setScan] = useState<ScanState>({ kind: "idle" });
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
@@ -84,6 +93,7 @@ function AddToCollectionPage() {
     scanAbortRef.current?.abort();
     const controller = new AbortController();
     scanAbortRef.current = controller;
+    setDetectedNumber("");
     setScan({ kind: "scanning", progress: 2, status: "Preparing card photo..." });
 
     try {
@@ -105,6 +115,7 @@ function AddToCollectionPage() {
         return;
       }
       setText(result.name);
+      setDetectedNumber(result.cardNumber);
       void navigate({ to: ".", search: { q: result.name }, replace: true });
       setScan({ kind: "done", name: result.name, sure: result.sure });
     } catch (error) {
@@ -210,6 +221,26 @@ function AddToCollectionPage() {
           </div>
         </div>
 
+        {detectedNumber && (
+          <div className="mt-3 flex">
+            <span
+              data-testid="detected-card-number"
+              className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-medium text-primary backdrop-blur-md"
+            >
+              <Hash className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Detected #{detectedNumber}</span>
+              <button
+                type="button"
+                aria-label="Clear detected card number"
+                onClick={() => setDetectedNumber("")}
+                className="-mr-1 ml-0.5 inline-flex size-5 items-center justify-center rounded-full transition-colors hover:bg-primary/15 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="size-3" aria-hidden="true" />
+              </button>
+            </span>
+          </div>
+        )}
+
         {scan.kind !== "idle" && <ScanStatus state={scan} />}
       </div>
 
@@ -221,7 +252,12 @@ function AddToCollectionPage() {
               : "Keep typing — enter at least 2 letters."}
           </Hint>
         ) : (
-          <Results key={query} query={query} onPick={setSelected} />
+          <Results
+            key={query}
+            query={query}
+            cardNumber={detectedNumber}
+            onPick={setSelected}
+          />
         )}
       </div>
 
@@ -269,7 +305,7 @@ function ScanStatus({ state }: { state: Exclude<ScanState, { kind: "idle" }> }) 
           />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Focusing on the card's top name strip for a faster read.
+          Reading the top name strip and checking the bottom corners for a card number.
         </p>
       </div>
     );
@@ -324,7 +360,15 @@ function Hint({ children }: { children: React.ReactNode }) {
 
 const gridClass = "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6";
 
-function Results({ query, onPick }: { query: string; onPick: (card: CardResult) => void }) {
+function Results({
+  query,
+  cardNumber,
+  onPick,
+}: {
+  query: string;
+  cardNumber: string;
+  onPick: (card: CardResult) => void;
+}) {
   const [shown, setShown] = useState(PAGE_SIZE);
   const { data, isPending, isError, refetch, isPlaceholderData } = useQuery({
     queryKey: ["tcgdex", "cards", query.toLowerCase()],
@@ -360,7 +404,8 @@ function Results({ query, onPick }: { query: string; onPick: (card: CardResult) 
     return <Hint>No cards with artwork found for “{query}”. Try another name.</Hint>;
   }
 
-  const visible = data.slice(0, shown);
+  const ordered = prioritizeCardsByNumber(data, cardNumber);
+  const visible = ordered.slice(0, shown);
 
   return (
     <div className={isPlaceholderData ? "opacity-60 transition-opacity" : "transition-opacity"}>
@@ -409,6 +454,7 @@ function AddDialog({ card, onDone }: { card: CardResult; onDone: () => void }) {
   const [quantity, setQuantity] = useState(1);
   const [condition, setCondition] = useState<Condition>("NM");
   const [finish, setFinish] = useState<Finish>("normal");
+  const [showConditionHelp, setShowConditionHelp] = useState(false);
 
   const save = () => {
     if (add(card, { quantity, condition, finish })) {
@@ -441,13 +487,45 @@ function AddDialog({ card, onDone }: { card: CardResult; onDone: () => void }) {
         <Field label="Quantity">
           <QuantityStepper value={quantity} onChange={setQuantity} max={MAX_QUANTITY} />
         </Field>
-        <Field label="Condition">
+        <Field
+          label="Condition"
+          action={
+            <button
+              type="button"
+              data-testid="condition-help-toggle"
+              aria-label={showConditionHelp ? "Hide condition guide" : "Show condition guide"}
+              aria-expanded={showConditionHelp}
+              aria-controls="condition-help"
+              onClick={() => setShowConditionHelp((open) => !open)}
+              className="inline-flex size-5 items-center justify-center rounded-full border border-border bg-card/60 text-[11px] leading-none font-bold text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              ?
+            </button>
+          }
+        >
           <OptionPills
             label="Condition"
             options={CONDITIONS}
             value={condition}
             onChange={setCondition}
           />
+          <p className="text-xs text-muted-foreground">
+            {condition} = {CONDITION_HELP[condition]}
+          </p>
+          {showConditionHelp && (
+            <dl
+              id="condition-help"
+              data-testid="condition-help"
+              className="grid gap-1.5 rounded-xl border border-border bg-card/50 px-3 py-2.5 text-xs"
+            >
+              {CONDITIONS.map((option) => (
+                <div key={option.id} className="flex gap-2">
+                  <dt className="w-9 shrink-0 font-semibold text-foreground">{option.id}</dt>
+                  <dd className="text-muted-foreground">{CONDITION_HELP[option.id]}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </Field>
         <Field label="Finish">
           <OptionPills label="Finish" options={FINISHES} value={finish} onChange={setFinish} />
@@ -461,12 +539,23 @@ function AddDialog({ card, onDone }: { card: CardResult; onDone: () => void }) {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  children,
+  action,
+}: {
+  label: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
   return (
     <div className="grid gap-2">
-      <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-        {label}
-      </span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+          {label}
+        </span>
+        {action}
+      </div>
       {children}
     </div>
   );

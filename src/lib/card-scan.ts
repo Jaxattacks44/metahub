@@ -5,6 +5,7 @@ export type ScanProgress = {
 
 export type CardScanResult = {
   name: string;
+  cardNumber: string;
   rawText: string;
   confidence: number;
   sure: boolean;
@@ -16,6 +17,8 @@ export type CardNameCrop = {
   sw: number;
   sh: number;
 };
+
+export type CardNumberCrop = CardNameCrop;
 
 const MIN_SCAN_CONFIDENCE = 55;
 const MAX_CANDIDATE_LENGTH = 36;
@@ -61,6 +64,18 @@ export function getCardNameCrop(width: number, height: number): CardNameCrop {
     sy: Math.round(safeHeight * 0.02),
     sw: Math.max(1, Math.round(safeWidth * 0.92)),
     sh: Math.max(1, Math.round(safeHeight * 0.27)),
+  };
+}
+
+/** The lower band spanning the printed number corners on the bottom-left and bottom-right. */
+export function getCardNumberCrop(width: number, height: number): CardNumberCrop {
+  const safeWidth = Math.max(1, Math.round(width));
+  const safeHeight = Math.max(1, Math.round(height));
+  return {
+    sx: Math.round(safeWidth * 0.03),
+    sy: Math.round(safeHeight * 0.84),
+    sw: Math.max(1, Math.round(safeWidth * 0.94)),
+    sh: Math.max(1, Math.round(safeHeight * 0.13)),
   };
 }
 
@@ -134,13 +149,94 @@ export function extractCardName(ocrText: string): string {
   return best?.candidate ?? "";
 }
 
+const NUMERIC_CARD_NUMBER_PATTERN =
+  /(?:^|[^A-Za-z0-9])([0-9OoIl|]{1,3})\s*[/\\]\s*([0-9OoIl|]{1,3})(?![A-Za-z0-9])/;
+const PREFIXED_CARD_NUMBER_PATTERN =
+  /(?:^|[^A-Za-z0-9])((?:[A-HJ-NP-Z]{2,4})[0-9OoIl|]{1,3})\s*[/\\]\s*((?:[A-HJ-NP-Z]{2,4})[0-9OoIl|]{1,3})(?![A-Za-z0-9])/i;
+
+function cleanOcrDigits(digits: string): string {
+  return digits.replace(/[Oo]/g, "0").replace(/[Il|]/g, "1");
+}
+
+function isPlausibleNumberHalf(value: string): boolean {
+  const numericPart = value.match(/\d+$/)?.[0] ?? "";
+  return numericPart.length > 0 && Number.parseInt(numericPart, 10) > 0;
+}
+
+function parseNumericNumberMatch(match: RegExpMatchArray | null): string {
+  if (!match) return "";
+  const numerator = cleanOcrDigits(match[1] ?? "");
+  const total = cleanOcrDigits(match[2] ?? "");
+  if (!isPlausibleNumberHalf(numerator) || !isPlausibleNumberHalf(total)) return "";
+  return `${numerator}/${total}`;
+}
+
+function parsePrefixedNumberMatch(match: RegExpMatchArray | null): string {
+  if (!match) return "";
+  const cleanHalf = (token: string): string => {
+    const parts = /^([A-Z]+)([0-9OoIl|]+)$/.exec(token.toUpperCase());
+    if (!parts) return "";
+    const digits = cleanOcrDigits(parts[2] ?? "");
+    return isPlausibleNumberHalf(digits) ? `${parts[1] ?? ""}${digits}` : "";
+  };
+  const numerator = cleanHalf(match[1] ?? "");
+  const total = cleanHalf(match[2] ?? "");
+  return numerator && total ? `${numerator}/${total}` : "";
+}
+
+/** Extracts a printed set number such as 025/165 from the bottom-corner OCR text. */
+export function extractCardNumber(ocrText: string): string {
+  const text = String(ocrText ?? "").normalize("NFKC");
+  const numeric = parseNumericNumberMatch(text.match(NUMERIC_CARD_NUMBER_PATTERN));
+  if (numeric) return numeric;
+  return parsePrefixedNumberMatch(text.match(PREFIXED_CARD_NUMBER_PATTERN));
+}
+
+function canonicalCardId(value: string): string {
+  const first =
+    String(value ?? "")
+      .normalize("NFKC")
+      .trim()
+      .toUpperCase()
+      .replace(/^#/, "")
+      .split("/")[0] ?? "";
+  const compact = first.replace(/\s+/g, "");
+  const parts = /^([A-Z]*?)0*([0-9]+)$/.exec(compact);
+  if (!parts) return compact;
+  return `${parts[1] ?? ""}${parts[2] ?? ""}`;
+}
+
+/** Compares a TCGdex localId with a detected card number, ignoring leading zeros. */
+export function matchesCardNumber(localId: string, cardNumber: string): boolean {
+  const target = canonicalCardId(cardNumber);
+  const candidate = canonicalCardId(localId);
+  return Boolean(target && candidate && target === candidate);
+}
+
+/** Moves cards whose localId matches the scanned number to the top, preserving the rest. */
+export function prioritizeCardsByNumber<T extends { localId?: string | null }>(
+  cards: readonly T[],
+  cardNumber: string,
+): T[] {
+  if (!cardNumber.trim()) return [...cards];
+  const matches: T[] = [];
+  const rest: T[] = [];
+  for (const card of cards) {
+    if (matchesCardNumber(card.localId ?? "", cardNumber)) matches.push(card);
+    else rest.push(card);
+  }
+  return matches.length > 0 ? [...matches, ...rest] : [...cards];
+}
+
 export function isScanNameConfident(name: string, confidence: number): boolean {
   return name.trim().length >= 3 && Number.isFinite(confidence) && confidence >= MIN_SCAN_CONFIDENCE;
 }
 
-function statusLabel(status: string): string {
+function statusLabel(status: string, phase: "name" | "number" = "name"): string {
   const lower = status.toLowerCase();
-  if (lower.includes("recognizing")) return "Reading card name...";
+  if (lower.includes("recognizing")) {
+    return phase === "number" ? "Checking card number..." : "Reading card name...";
+  }
   if (lower.includes("loading language")) return "Loading card reader...";
   if (lower.includes("initializing api")) return "Preparing card reader...";
   if (lower.includes("loading tesseract core") || lower.includes("initializing tesseract")) {
@@ -149,10 +245,16 @@ function statusLabel(status: string): string {
   return "Scanning card...";
 }
 
-function weightedProgress(status: string, fraction: number): number {
+function weightedProgress(
+  status: string,
+  fraction: number,
+  phase: "name" | "number" = "name",
+): number {
   const value = Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
   const lower = status.toLowerCase();
-  if (lower.includes("recognizing")) return 60 + value * 39;
+  if (lower.includes("recognizing")) {
+    return phase === "number" ? 82 + value * 16 : 55 + value * 24;
+  }
   if (lower.includes("loading language") || lower.includes("initializing api")) {
     return 28 + value * 32;
   }
@@ -183,17 +285,15 @@ function loadImageFile(file: File): Promise<HTMLImageElement> {
   });
 }
 
-function createNameCropCanvas(image: HTMLImageElement): HTMLCanvasElement {
-  const sourceWidth = image.naturalWidth || image.width;
-  const sourceHeight = image.naturalHeight || image.height;
-  if (!sourceWidth || !sourceHeight) {
-    throw new Error("That photo couldn't be read. Try another image or type the name above.");
-  }
-
-  const crop = getCardNameCrop(sourceWidth, sourceHeight);
+function createCropCanvas(
+  image: HTMLImageElement,
+  crop: CardNameCrop,
+  minWidth: number,
+  maxWidth: number,
+): HTMLCanvasElement {
   let scale = 1;
-  if (crop.sw > 1500) scale = 1500 / crop.sw;
-  else if (crop.sw < 900) scale = 900 / crop.sw;
+  if (crop.sw > maxWidth) scale = maxWidth / crop.sw;
+  else if (crop.sw < minWidth) scale = minWidth / crop.sw;
 
   const width = Math.max(1, Math.round(crop.sw * scale));
   const height = Math.max(1, Math.round(crop.sh * scale));
@@ -210,7 +310,7 @@ function createNameCropCanvas(image: HTMLImageElement): HTMLCanvasElement {
   context.imageSmoothingQuality = "high";
   context.drawImage(image, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, width, height);
 
-  // Boost contrast on a grayscale crop so dark printed names read more reliably.
+  // Boost contrast on a grayscale crop so small printed text reads more reliably.
   try {
     const pixels = context.getImageData(0, 0, width, height);
     const data = pixels.data;
@@ -233,6 +333,25 @@ function createNameCropCanvas(image: HTMLImageElement): HTMLCanvasElement {
   return canvas;
 }
 
+function imageDimensions(image: HTMLImageElement): { width: number; height: number } {
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
+  if (!width || !height) {
+    throw new Error("That photo couldn't be read. Try another image or type the name above.");
+  }
+  return { width, height };
+}
+
+function createNameCropCanvas(image: HTMLImageElement): HTMLCanvasElement {
+  const { width, height } = imageDimensions(image);
+  return createCropCanvas(image, getCardNameCrop(width, height), 900, 1500);
+}
+
+function createNumberCropCanvas(image: HTMLImageElement): HTMLCanvasElement {
+  const { width, height } = imageDimensions(image);
+  return createCropCanvas(image, getCardNumberCrop(width, height), 1100, 1600);
+}
+
 type TesseractValues = {
   createWorker: typeof import("tesseract.js").createWorker;
   OEM: typeof import("tesseract.js").OEM;
@@ -248,7 +367,7 @@ function abortError(): Error {
   return new DOMException("Card scan cancelled", "AbortError");
 }
 
-/** Runs local browser OCR on the card's top name strip and auto-detects a card name. */
+/** Runs local browser OCR on the name strip and lower corner strip to detect name and number. */
 export async function scanCardName(
   file: File,
   onProgress?: (update: ScanProgress) => void,
@@ -265,7 +384,8 @@ export async function scanCardName(
   const image = await loadImageFile(file);
   if (signal?.aborted) throw abortError();
 
-  const cropCanvas = createNameCropCanvas(image);
+  const nameCanvas = createNameCropCanvas(image);
+  const numberCanvas = createNumberCropCanvas(image);
   report(8, "Starting scanner...");
 
   const imported = (await import("tesseract.js")) as unknown as Partial<TesseractValues> & {
@@ -273,6 +393,7 @@ export async function scanCardName(
   };
   const Tesseract = (imported.default ?? imported) as TesseractValues;
 
+  let phase: "name" | "number" = "name";
   let worker: Awaited<ReturnType<TesseractValues["createWorker"]>> | null = null;
   const stopWorker = () => {
     if (worker) void worker.terminate().catch(() => {});
@@ -283,7 +404,10 @@ export async function scanCardName(
     worker = await Tesseract.createWorker("eng", Tesseract.OEM.LSTM_ONLY, {
       logger: (message: TesseractLog) => {
         const status = message.status ?? "scanning";
-        report(weightedProgress(status, message.progress ?? 0), statusLabel(status));
+        report(
+          weightedProgress(status, message.progress ?? 0, phase),
+          statusLabel(status, phase),
+        );
       },
     });
 
@@ -296,16 +420,37 @@ export async function scanCardName(
     });
 
     if (signal?.aborted) throw abortError();
+    phase = "name";
     report(55, "Reading card name...");
-
-    const { data } = await worker.recognize(cropCanvas);
-    const rawText = data.text ?? "";
-    const confidence = Math.round(Number.isFinite(data.confidence) ? data.confidence : 0);
+    const nameResult = await worker.recognize(nameCanvas);
+    const rawText = nameResult.data.text ?? "";
+    const confidence = Math.round(
+      Number.isFinite(nameResult.data.confidence) ? nameResult.data.confidence : 0,
+    );
     const name = extractCardName(rawText);
     const sure = isScanNameConfident(name, confidence);
-    report(100, name ? "Card name found." : "Scan complete.");
 
-    return { name, rawText, confidence, sure };
+    if (signal?.aborted) throw abortError();
+    let cardNumber = "";
+    phase = "number";
+    report(82, "Checking bottom corners for a card number...");
+    try {
+      const numberResult = await worker.recognize(numberCanvas);
+      cardNumber = extractCardNumber(numberResult.data.text ?? "");
+    } catch {
+      if (signal?.aborted) throw abortError();
+      // The number read is optional; keep the card-name result if this pass fails.
+    }
+
+    if (signal?.aborted) throw abortError();
+    const finalStatus = cardNumber
+      ? "Card name and number found."
+      : name
+        ? "Card name found."
+        : "Scan complete.";
+    report(100, finalStatus);
+
+    return { name, cardNumber, rawText, confidence, sure };
   } finally {
     signal?.removeEventListener("abort", stopWorker);
     if (worker) {
