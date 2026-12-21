@@ -1,7 +1,15 @@
 export const OFFICIAL_PLAYLIST_URL =
   "https://www.youtube.com/playlist?list=PLQWzKIaERirxzCBYxhCHh2kaDbSK6mkqs";
 
-export type LessonId = "setup-basics" | "first-turn" | "attacking-knockouts" | "evolving-retreating";
+export type LessonId =
+  | "setup-basics"
+  | "first-turn"
+  | "attacking-knockouts"
+  | "evolving-retreating"
+  | "special-conditions"
+  | "trainer-sequencing"
+  | "prize-race"
+  | "bench-setup";
 
 export type LessonStatus = "not-started" | "in-progress" | "completed";
 
@@ -31,18 +39,39 @@ export type LessonTarget =
   | "playerActive"
   | "playerBench"
   | "bench-charmander"
+  | "bench-tynamo"
   | "playerAttack"
   | "playerRetreat"
   | "opponentWeakness"
+  | "opponentAttack"
+  | "opponent-poison"
+  | "opponent-burn"
+  | "opponent-sleep"
+  | "opponent-paralyzed"
+  | "opponent-confused"
+  | "checkup"
+  | "confusion-check"
   | "prizes"
   | "deck"
   | "hand-energy"
   | "hand-charmander"
+  | "hand-tynamo"
   | "hand-supporter"
-  | "hand-raichu";
+  | "hand-raichu"
+  | "hand-item"
+  | "hand-tool"
+  | "hand-stadium";
 
 export type EnergyType = "lightning" | "fire" | "water" | "psychic" | "fighting" | "colorless";
-export type CardKind = "energy" | "basic" | "supporter" | "evolution";
+export type SpecialCondition = "poison" | "burn" | "sleep" | "paralyzed" | "confused";
+export type CardKind =
+  | "energy"
+  | "basic"
+  | "supporter"
+  | "evolution"
+  | "item"
+  | "tool"
+  | "stadium";
 
 export type EnergyCost = {
   name: string;
@@ -62,6 +91,10 @@ export type BoardPokemon = {
   weakness?: EnergyType;
   weaknessMultiplier?: number;
   evolvesFrom?: string;
+  conditions?: SpecialCondition[];
+  tool?: string;
+  prizeValue?: number;
+  isEx?: boolean;
 };
 
 export type CardModel = {
@@ -87,6 +120,15 @@ export type BoardFlags = {
   evolved: boolean;
   retreatPaid: boolean;
   retreated: boolean;
+  conditionReviewed: boolean;
+  checkupRan: boolean;
+  confusionChecked: boolean;
+  itemUsed: boolean;
+  toolAttached: boolean;
+  stadiumPlayed: boolean;
+  activeKnockedOut: boolean;
+  backupPromoted: boolean;
+  matchClosed: boolean;
 };
 
 export type BoardState = {
@@ -100,6 +142,8 @@ export type BoardState = {
     opponent: number;
   };
   deckCount: number;
+  stadium?: string | null;
+  lastCoinFlip?: "heads" | "tails" | null;
   flags: BoardFlags;
 };
 
@@ -147,6 +191,38 @@ export const HAND_RAICHU: CardModel = {
   retreatCost: 2,
   evolvesFrom: "Pikachu",
   detail: "Evolves from Pikachu",
+};
+
+export const HAND_ITEM: CardModel = {
+  id: "ultra-ball",
+  name: "Ultra Ball",
+  kind: "item",
+  detail: "Item · Discard 2 to search",
+};
+
+export const HAND_TOOL: CardModel = {
+  id: "brave-charm",
+  name: "Brave Charm",
+  kind: "tool",
+  detail: "Pokémon Tool · +50 HP",
+};
+
+export const HAND_STADIUM: CardModel = {
+  id: "artazon",
+  name: "Artazon",
+  kind: "stadium",
+  detail: "Stadium · Search Basics",
+};
+
+export const HAND_TYNAMO: CardModel = {
+  id: "tynamo",
+  name: "Tynamo",
+  kind: "basic",
+  type: "lightning",
+  hp: 60,
+  attack: { name: "Thunder Shock", cost: ["lightning"], damage: 20 },
+  retreatCost: 1,
+  detail: "Basic Pokémon",
 };
 
 export const LESSONS: LessonDefinition[] = [
@@ -290,6 +366,191 @@ export const LESSONS: LessonDefinition[] = [
       },
     ],
   },
+  {
+    id: "special-conditions",
+    number: 5,
+    title: "Special Conditions & Checkup",
+    description:
+      "Walk through Poison, Burn, Sleep, Paralysis, and Confusion during Pokémon Checkup.",
+    videoUrl: OFFICIAL_PLAYLIST_URL,
+    steps: [
+      {
+        target: "opponent-poison",
+        instruction:
+          "Poison adds 10 damage during Pokémon Checkup. Tap Squirtle's Poison badge to review how it works.",
+        hint: "Tap the purple Poison badge on Squirtle's card.",
+        success: "Poison reviewed! It adds 10 damage every Checkup while Squirtle stays Poisoned.",
+      },
+      {
+        target: "checkup",
+        instruction:
+          "Run Pokémon Checkup now. Tap the Checkup button to apply Poison's +10 damage to Squirtle.",
+        hint: "Tap Run Pokémon Checkup under Squirtle's card.",
+        success: "Poison applied +10 damage during Checkup.",
+      },
+      {
+        target: "opponent-burn",
+        instruction:
+          "Burn adds 20 damage during Checkup, then you flip a coin. Tap Squirtle's Burn badge.",
+        hint: "Tap the orange Burn badge on Squirtle's card.",
+        success: "Burn reviewed! Heads removes Burn; Tails keeps it burning.",
+      },
+      {
+        target: "checkup",
+        instruction:
+          "Run Checkup for Burn. Tap Checkup to apply +20 damage and auto-flip the coin.",
+        hint: "Run Pokémon Checkup to resolve Burn's damage and coin flip.",
+        success: "Burn resolved.",
+      },
+      {
+        target: "opponent-sleep",
+        instruction:
+          "Asleep makes a Pokémon unable to attack. At Checkup, flip a coin. Tap Squirtle's Asleep badge.",
+        hint: "Tap the blue Asleep badge on Squirtle's card.",
+        success: "Asleep reviewed! Heads wakes up; Tails means it stays Asleep.",
+      },
+      {
+        target: "checkup",
+        instruction:
+          "Run Checkup for Asleep. Tap Checkup to auto-flip the wake-up coin.",
+        hint: "Run Pokémon Checkup to resolve Asleep.",
+        success: "Asleep resolved.",
+      },
+      {
+        target: "opponent-paralyzed",
+        instruction:
+          "Paralyzed also prevents attacking, but clears automatically after its afflicted player's turn. Tap Squirtle's Paralyzed badge.",
+        hint: "Tap the yellow Paralyzed badge on Squirtle's card.",
+        success: "Paralyzed reviewed! It clears at the end of its afflicted player's turn.",
+      },
+      {
+        target: "checkup",
+        instruction:
+          "Run Checkup to finish the turn and clear Paralysis. Tap Checkup.",
+        hint: "Run Pokémon Checkup to clear Paralysis.",
+        success: "Paralysis cleared at the end of the turn.",
+      },
+      {
+        target: "confusion-check",
+        instruction:
+          "Confused Pokémon flip a coin when attacking. Tails makes them hit themselves for 30 damage. Tap Try Confused Attack on Pikachu.",
+        hint: "Tap the Try Confused Attack button on Pikachu's card.",
+        success:
+          "Confusion resolved! Tails made Pikachu hit itself for 30 damage.",
+      },
+    ],
+  },
+  {
+    id: "trainer-sequencing",
+    number: 6,
+    title: "Trainer Cards & Sequencing",
+    description:
+      "Sequence Items before your Supporter, attach a Pokémon Tool, and play one Stadium.",
+    videoUrl: OFFICIAL_PLAYLIST_URL,
+    steps: [
+      {
+        target: "hand-item",
+        instruction:
+          "Items are quick Trainer cards you can play any number of times before your Supporter. Tap Ultra Ball in your hand.",
+        hint: "Pick the Item card labeled Ultra Ball at the bottom of the mat.",
+        success: "Ultra Ball played! You can play multiple Items before using your Supporter.",
+      },
+      {
+        target: "hand-supporter",
+        instruction:
+          "Now play your one Supporter for the turn. Tap Professor's Research in your hand.",
+        hint: "Pick the Supporter card, Professor's Research, in your hand.",
+        success: "Supporter used after your Item — sequencing complete!",
+      },
+      {
+        target: "hand-tool",
+        instruction:
+          "Pokémon Tools attach to a Pokémon and stay in play. Tap Brave Charm to attach it to Pikachu.",
+        hint: "Pick the Tool card, Brave Charm, in your hand.",
+        success: "Brave Charm is now attached to Pikachu!",
+      },
+      {
+        target: "hand-stadium",
+        instruction:
+          "Only one Stadium stays in play at a time, and you can play one per turn. Tap Artazon to play it.",
+        hint: "Pick the Stadium card, Artazon, in your hand.",
+        success: "Artazon is now the active Stadium — one Stadium per turn!",
+      },
+    ],
+  },
+  {
+    id: "prize-race",
+    number: 7,
+    title: "Prize Race & Knockouts",
+    description:
+      "Calculate Weakness ×2, knock out a 2-Prize Pokémon ex, and take the final Prize Cards.",
+    videoUrl: OFFICIAL_PLAYLIST_URL,
+    steps: [
+      {
+        target: "opponentWeakness",
+        instruction:
+          "Gyarados ex gives up 2 Prize Cards when Knocked Out. First tap its Weakness badge to check the Lightning ×2 multiplier.",
+        hint: "Tap the Weakness badge on Gyarados ex's card.",
+        success:
+          "Weakness doubles Lightning damage: Raichu's 90 damage becomes 180 — enough to KO 180 HP!",
+      },
+      {
+        target: "playerAttack",
+        instruction:
+          "Now tap Raichu's Thunderbolt to attack Gyarados ex. Remember the Weakness multiplier.",
+        hint: "Tap Thunderbolt on your Active Raichu.",
+        success: "Thunderbolt hit for 90 × 2 = 180 damage — Gyarados ex is Knocked Out!",
+      },
+      {
+        target: "prizes",
+        instruction:
+          "A Pokémon ex gives up 2 Prize Cards. You have 2 left — tap your Prize stack to take both and close out the match.",
+        hint: "Tap your Prize Cards stack with 2 remaining to win the game.",
+        success: "You took your final 2 Prize Cards — the match is won!",
+      },
+    ],
+  },
+  {
+    id: "bench-setup",
+    number: 8,
+    title: "Bench Management & Setup",
+    description:
+      "Power up a backup attacker on the Bench, survive a Knock Out, and promote it to Active.",
+    videoUrl: OFFICIAL_PLAYLIST_URL,
+    steps: [
+      {
+        target: "hand-tynamo",
+        instruction:
+          "Your Active Pokémon won't last forever. Tap Tynamo in your hand to bench it as a backup attacker.",
+        hint: "Pick the Basic Pokémon Tynamo in your hand.",
+        success: "Tynamo is waiting on your Bench. Now it needs Energy.",
+      },
+      {
+        target: "hand-energy",
+        instruction:
+          "Attach your Lightning Energy to the Benched Tynamo so it can attack later. Tap Lightning Energy in your hand.",
+        hint: "Tap Lightning Energy in your hand — this lesson attaches it to your Benched Tynamo.",
+        success:
+          "Tynamo now has 1 Lightning Energy on the Bench — a powered-up backup attacker.",
+      },
+      {
+        target: "opponentAttack",
+        instruction:
+          "Your opponent attacks your Active Pikachu. Tap Gyarados ex's attack to see the Knock Out.",
+        hint: "Tap the opponent's attack strip on Gyarados ex's card.",
+        success:
+          "Pikachu was Knocked Out — but your powered-up backup is still on the Bench!",
+      },
+      {
+        target: "bench-tynamo",
+        instruction:
+          "Promote your powered-up Tynamo to the Active Spot. Tap Tynamo on your Bench.",
+        hint: "Tap the Benched Tynamo that has Lightning Energy attached.",
+        success:
+          "Tynamo is now Active with its Energy ready — your bench plan worked!",
+      },
+    ],
+  },
 ];
 
 export const LESSON_STATUS_LABEL: Record<LessonStatus, string> = {
@@ -317,6 +578,10 @@ export function emptyLessonsProgress(): LessonsProgress {
     "first-turn": { status: "not-started" },
     "attacking-knockouts": { status: "not-started" },
     "evolving-retreating": { status: "not-started" },
+    "special-conditions": { status: "not-started" },
+    "trainer-sequencing": { status: "not-started" },
+    "prize-race": { status: "not-started" },
+    "bench-setup": { status: "not-started" },
   };
 }
 
@@ -361,6 +626,10 @@ export function handTargetFor(card: CardModel): LessonTarget {
   if (card.kind === "energy") return "hand-energy";
   if (card.kind === "supporter") return "hand-supporter";
   if (card.kind === "evolution") return "hand-raichu";
+  if (card.kind === "item") return "hand-item";
+  if (card.kind === "tool") return "hand-tool";
+  if (card.kind === "stadium") return "hand-stadium";
+  if (card.id === "tynamo") return "hand-tynamo";
   return "hand-charmander";
 }
 
@@ -376,6 +645,15 @@ function baseFlags(): BoardFlags {
     evolved: false,
     retreatPaid: false,
     retreated: false,
+    conditionReviewed: false,
+    checkupRan: false,
+    confusionChecked: false,
+    itemUsed: false,
+    toolAttached: false,
+    stadiumPlayed: false,
+    activeKnockedOut: false,
+    backupPromoted: false,
+    matchClosed: false,
   };
 }
 
@@ -440,6 +718,38 @@ function makeSquirtle(): BoardPokemon {
   };
 }
 
+function makeTynamo(energy: EnergyType[] = []): BoardPokemon {
+  return {
+    id: "tynamo",
+    name: "Tynamo",
+    type: "lightning",
+    hp: 60,
+    maxHp: 60,
+    energy: [...energy],
+    attack: { name: "Thunder Shock", cost: ["lightning"], damage: 20 },
+    retreatCost: 1,
+    weakness: "fighting",
+    weaknessMultiplier: 2,
+  };
+}
+
+function makeGyaradosEx(): BoardPokemon {
+  return {
+    id: "gyarados-ex",
+    name: "Gyarados ex",
+    type: "water",
+    hp: 180,
+    maxHp: 180,
+    energy: ["water", "water", "colorless"],
+    attack: { name: "Raging Torrent", cost: ["water", "colorless", "colorless"], damage: 100 },
+    retreatCost: 3,
+    weakness: "lightning",
+    weaknessMultiplier: 2,
+    prizeValue: 2,
+    isEx: true,
+  };
+}
+
 export function createInitialBoard(lessonId: LessonId): BoardState {
   const base = {
     opponentActive: makeSquirtle(),
@@ -476,11 +786,61 @@ export function createInitialBoard(lessonId: LessonId): BoardState {
     };
   }
 
+  if (lessonId === "evolving-retreating") {
+    return {
+      ...base,
+      playerActive: makePikachu(["lightning", "lightning"]),
+      playerBench: [makeCharmander(), null, null, null, null],
+      hand: [HAND_RAICHU],
+    };
+  }
+
+  if (lessonId === "special-conditions") {
+    return {
+      ...base,
+      playerActive: { ...makePikachu(["lightning"]), conditions: ["confused"] },
+      playerBench: [null, null, null, null, null],
+      opponentActive: {
+        ...makeSquirtle(),
+        conditions: ["poison", "burn", "sleep", "paralyzed"],
+      },
+      hand: [],
+      prizes: { player: 4, opponent: 4 },
+      deckCount: 40,
+      lastCoinFlip: null,
+    };
+  }
+
+  if (lessonId === "trainer-sequencing") {
+    return {
+      ...base,
+      playerActive: makePikachu(),
+      playerBench: [null, null, null, null, null],
+      hand: [HAND_ITEM, HAND_SUPPORTER, HAND_TOOL, HAND_STADIUM],
+      stadium: null,
+    };
+  }
+
+  if (lessonId === "prize-race") {
+    return {
+      ...base,
+      playerActive: makeRaichu(["lightning", "lightning"]),
+      playerBench: [makeCharmander(), null, null, null, null],
+      opponentActive: makeGyaradosEx(),
+      prizes: { player: 2, opponent: 5 },
+      deckCount: 35,
+      hand: [],
+    };
+  }
+
   return {
     ...base,
-    playerActive: makePikachu(["lightning", "lightning"]),
-    playerBench: [makeCharmander(), null, null, null, null],
-    hand: [HAND_RAICHU],
+    playerActive: makePikachu(["lightning"]),
+    playerBench: [null, null, null, null, null],
+    opponentActive: makeGyaradosEx(),
+    hand: [HAND_TYNAMO, HAND_ENERGY],
+    prizes: { player: 6, opponent: 4 },
+    deckCount: 42,
   };
 }
 
