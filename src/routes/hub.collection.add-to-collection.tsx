@@ -51,6 +51,79 @@ function AddToCollectionPage() {
   const query = (q ?? "").trim();
   const navigate = Route.useNavigate();
 
+  const [text, setText] = useState(query);
+  const [selected, setSelected] = useState<CardResult | null>(null);
+  const [scan, setScan] = useState<ScanState>({ kind: "idle" });
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+  const scanRunRef = useRef(0);
+  const scanAbortRef = useRef<AbortController | null>(null);
+
+  // Keep the search in the address bar shortly after the user stops typing.
+  useEffect(() => {
+    const next = text.trim();
+    if (next === query) return;
+    const timer = setTimeout(() => {
+      void navigate({ to: ".", search: next ? { q: next } : {}, replace: true });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [text, query, navigate]);
+
+  useEffect(
+    () => () => {
+      scanRunRef.current += 1;
+      scanAbortRef.current?.abort();
+    },
+    [],
+  );
+
+  const handleScanFile = async (file: File | undefined) => {
+    if (!file) return;
+    scanRunRef.current += 1;
+    const runId = scanRunRef.current;
+    scanAbortRef.current?.abort();
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
+    setScan({ kind: "scanning", progress: 2, status: "Preparing card photo..." });
+
+    try {
+      const result = await scanCardName(
+        file,
+        (update: ScanProgress) => {
+          if (scanRunRef.current !== runId) return;
+          setScan({ kind: "scanning", progress: update.progress, status: update.status });
+        },
+        controller.signal,
+      );
+      if (scanRunRef.current !== runId || controller.signal.aborted) return;
+      if (!result.name) {
+        setScan({
+          kind: "error",
+          message:
+            "We couldn't read the card name. Try a clearer, straight-on photo, or type the name above and press Search.",
+        });
+        return;
+      }
+      setText(result.name);
+      void navigate({ to: ".", search: { q: result.name }, replace: true });
+      setScan({ kind: "done", name: result.name, sure: result.sure });
+    } catch (error) {
+      if (scanRunRef.current !== runId || controller.signal.aborted) return;
+      const message =
+        error instanceof Error && /photo|image|browser/i.test(error.message)
+          ? error.message
+          : "The scanner couldn't read that photo. Check your connection and try again, or type the name above and press Search.";
+      setScan({ kind: "error", message });
+    } finally {
+      if (scanAbortRef.current === controller) scanAbortRef.current = null;
+    }
+  };
+
+  const handleFileInput = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void handleScanFile(file);
+  };
 
   return (
     <CollectionPage
