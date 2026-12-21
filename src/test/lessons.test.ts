@@ -283,6 +283,7 @@ describe("lesson walkthrough transitions", () => {
 
     result = runAction("special-conditions", 1, board, "checkup");
     expect(result.correct).toBe(true);
+    expect(result.message).toContain("Poison applied +10 damage");
     expect(result.board.opponentActive?.hp).toBe(50);
     expect(result.board.flags.checkupRan).toBe(true);
     board = result.board;

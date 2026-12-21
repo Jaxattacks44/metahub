@@ -1029,7 +1029,7 @@ export function evaluateLessonAction(
         next,
         stepIndex,
         completed,
-        `Poison: +10 damage during Pokémon Checkup — ${opponent.name} is now at ${hp} HP.`,
+        `Poison applied +10 damage during Pokémon Checkup — ${opponent.name} is now at ${hp} HP.`,
       );
     }
 

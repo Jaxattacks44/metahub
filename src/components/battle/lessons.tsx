@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -172,6 +172,16 @@ export function Lessons() {
     setHintOn(false);
     setFeedback(null);
     startLesson(id);
+    if (typeof window !== "undefined") {
+      const nextHash = `#${id}`;
+      if (window.location.hash !== nextHash) {
+        window.history.replaceState(
+          null,
+          "",
+          `${window.location.pathname}${window.location.search}${nextHash}`,
+        );
+      }
+    }
   };
 
   const closeLesson = () => {
@@ -180,7 +190,28 @@ export function Lessons() {
     setStepIndex(0);
     setHintOn(false);
     setFeedback(null);
+    if (typeof window !== "undefined" && window.location.hash) {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    }
   };
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hashId = window.location.hash.slice(1) as LessonId;
+      const lesson = LESSONS.find((item) => item.id === hashId);
+      if (!lesson) return;
+      setActiveLessonId(lesson.id);
+      setBoard(createInitialBoard(lesson.id));
+      setStepIndex(0);
+      setHintOn(false);
+      setFeedback(null);
+      startLesson(lesson.id);
+    };
+
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, [startLesson]);
 
   const handleZone = (target: string) => {
     if (!activeLessonId || !board) return;
@@ -323,9 +354,12 @@ function LessonTrack({
 
           return (
             <li key={lesson.id} className="h-full">
-              <button
-                type="button"
-                onClick={() => onOpen(lesson.id)}
+              <a
+                href={`#${lesson.id}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onOpen(lesson.id);
+                }}
                 aria-label={`Lesson ${lesson.number}: ${lesson.title}. ${LESSON_STATUS_LABEL[status]}. ${statusStyle.action}.`}
                 data-testid={`lesson-card-${lesson.id}`}
                 className="group flex h-full w-full flex-col rounded-3xl border border-border/75 bg-card/40 p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/50 hover:bg-card/65 hover:shadow-[0_18px_45px_-28px_var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -367,7 +401,7 @@ function LessonTrack({
                     />
                   </span>
                 </div>
-              </button>
+              </a>
             </li>
           );
         })}
