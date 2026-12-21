@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as HubHubIdIndexRouteImport } from './routes/hub.$hubId.index'
 import { Route as HubHubIdPageIdRouteImport } from './routes/hub.$hubId.$pageId'
 import { Route as HubBattleBattleAssistantRouteImport } from './routes/hub.battle.battle-assistant'
+import { Route as HubBattleLessonsRouteImport } from './routes/hub.battle.lessons'
 import { Route as HubCollectionAddToCollectionRouteImport } from './routes/hub.collection.add-to-collection'
 import { Route as HubCollectionCenterCardRouteImport } from './routes/hub.collection.center-card'
 import { Route as HubCollectionViewCollectionRouteImport } from './routes/hub.collection.view-collection'
@@ -38,6 +39,11 @@ const HubBattleBattleAssistantRoute =
     path: '/hub/battle/battle-assistant',
     getParentRoute: () => rootRouteImport,
   } as any)
+const HubBattleLessonsRoute = HubBattleLessonsRouteImport.update({
+  id: '/hub/battle/lessons',
+  path: '/hub/battle/lessons',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HubCollectionAddToCollectionRoute =
   HubCollectionAddToCollectionRouteImport.update({
     id: '/hub/collection/add-to-collection',
@@ -60,6 +66,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
   '/hub/battle/battle-assistant': typeof HubBattleBattleAssistantRoute
+  '/hub/battle/lessons': typeof HubBattleLessonsRoute
   '/hub/collection/add-to-collection': typeof HubCollectionAddToCollectionRoute
   '/hub/collection/center-card': typeof HubCollectionCenterCardRoute
   '/hub/collection/view-collection': typeof HubCollectionViewCollectionRoute
@@ -69,6 +76,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
   '/hub/battle/battle-assistant': typeof HubBattleBattleAssistantRoute
+  '/hub/battle/lessons': typeof HubBattleLessonsRoute
   '/hub/collection/add-to-collection': typeof HubCollectionAddToCollectionRoute
   '/hub/collection/center-card': typeof HubCollectionCenterCardRoute
   '/hub/collection/view-collection': typeof HubCollectionViewCollectionRoute
@@ -79,6 +87,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/hub/$hubId/$pageId': typeof HubHubIdPageIdRoute
   '/hub/battle/battle-assistant': typeof HubBattleBattleAssistantRoute
+  '/hub/battle/lessons': typeof HubBattleLessonsRoute
   '/hub/collection/add-to-collection': typeof HubCollectionAddToCollectionRoute
   '/hub/collection/center-card': typeof HubCollectionCenterCardRoute
   '/hub/collection/view-collection': typeof HubCollectionViewCollectionRoute
@@ -90,6 +99,7 @@ export interface FileRouteTypes {
     | '/'
     | '/hub/$hubId/$pageId'
     | '/hub/battle/battle-assistant'
+    | '/hub/battle/lessons'
     | '/hub/collection/add-to-collection'
     | '/hub/collection/center-card'
     | '/hub/collection/view-collection'
@@ -99,6 +109,7 @@ export interface FileRouteTypes {
     | '/'
     | '/hub/$hubId/$pageId'
     | '/hub/battle/battle-assistant'
+    | '/hub/battle/lessons'
     | '/hub/collection/add-to-collection'
     | '/hub/collection/center-card'
     | '/hub/collection/view-collection'
@@ -108,6 +119,7 @@ export interface FileRouteTypes {
     | '/'
     | '/hub/$hubId/$pageId'
     | '/hub/battle/battle-assistant'
+    | '/hub/battle/lessons'
     | '/hub/collection/add-to-collection'
     | '/hub/collection/center-card'
     | '/hub/collection/view-collection'
@@ -118,6 +130,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   HubHubIdPageIdRoute: typeof HubHubIdPageIdRoute
   HubBattleBattleAssistantRoute: typeof HubBattleBattleAssistantRoute
+  HubBattleLessonsRoute: typeof HubBattleLessonsRoute
   HubCollectionAddToCollectionRoute: typeof HubCollectionAddToCollectionRoute
   HubCollectionCenterCardRoute: typeof HubCollectionCenterCardRoute
   HubCollectionViewCollectionRoute: typeof HubCollectionViewCollectionRoute
@@ -154,6 +167,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HubBattleBattleAssistantRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hub/battle/lessons': {
+      id: '/hub/battle/lessons'
+      path: '/hub/battle/lessons'
+      fullPath: '/hub/battle/lessons'
+      preLoaderRoute: typeof HubBattleLessonsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/hub/collection/add-to-collection': {
       id: '/hub/collection/add-to-collection'
       path: '/hub/collection/add-to-collection'
@@ -182,6 +202,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   HubHubIdPageIdRoute: HubHubIdPageIdRoute,
   HubBattleBattleAssistantRoute: HubBattleBattleAssistantRoute,
+  HubBattleLessonsRoute: HubBattleLessonsRoute,
   HubCollectionAddToCollectionRoute: HubCollectionAddToCollectionRoute,
   HubCollectionCenterCardRoute: HubCollectionCenterCardRoute,
   HubCollectionViewCollectionRoute: HubCollectionViewCollectionRoute,
